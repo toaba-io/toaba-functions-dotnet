@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <Authors>Toaba</Authors>
+    <Description>Write your game's server code in C#: mark a method [Function] and your players can call it from the game, with their items, counters and game data at hand.</Description>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageProjectUrl>https://docs.toaba.io/docs/functions</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/toaba-io/toaba-functions-dotnet</RepositoryUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>toaba;gamedev;game-backend;cloud-code;functions</PackageTags>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1573;CS1591</NoWarn>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);PackManifestTool</TargetsForTfmSpecificContentInPackage>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <InternalsVisibleTo Include="Toaba.Functions.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Toaba.Functions.Manifest\Toaba.Functions.Manifest.csproj" ReferenceOutputAssembly="false" Private="false" PrivateAssets="all" />
+    <None Update="buildTransitive\Toaba.Functions.targets" Pack="true" PackagePath="buildTransitive\Toaba.Functions.targets" />
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <Target Name="PackManifestTool">
+    <PropertyGroup>
+      <ManifestToolDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'tool'))</ManifestToolDir>
+    </PropertyGroup>
+    <MSBuild Projects="..\Toaba.Functions.Manifest\Toaba.Functions.Manifest.csproj" Targets="Publish" Properties="PublishDir=$(ManifestToolDir)" />
+    <ItemGroup>
+      <TfmSpecificPackageFile Include="$(ManifestToolDir)*" Exclude="$(ManifestToolDir)*.pdb" PackagePath="tools" />
+    </ItemGroup>
+  </Target>
+
+</Project>

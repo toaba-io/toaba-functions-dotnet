@@ -1,0 +1,284 @@
+using System.Collections.Concurrent;
+using System.Text.Json;
+
+namespace Toaba;
+
+// Reads a deploy into typed objects through the registered types, a few templates at a
+// time. Templates no registered type reads are skipped, and each template's rows are dropped once read.
+internal static class GameDataReader
+{
+    /// <param name="folder">Where the deploy's files are, as files/&lt;sha256&gt;.</param>
+    /// <param name="manifestSha256">The deploy's manifest's hash, which names the deploy.</param>
+    /// <param name="schema">What generated code registered, or null.</param>
+    /// <param name="log">Where warnings about reads go.</param>
+    /// <exception cref="ToabaException"><c>game_data_not_loaded</c> when a file of the deploy isn't in the folder.</exception>
+    public static async Task<GameDataSnapshot> ReadAsync(
+        string folder, string manifestSha256, GameDataRegistration? schema, Action<string>? log, CancellationToken cancellation)
+    {
+        GameDataManifest manifest;
+        try
+        {
+            manifest = JsonSerializer.Deserialize<GameDataManifest>(await ReadFileAsync(folder, manifestSha256, cancellation), GameDataManifest.Json)
+                ?? throw GameDataManifest.Unreadable($"manifest {manifestSha256}");
+        }
+        catch (JsonException)
+        {
+            throw GameDataManifest.Unreadable($"manifest {manifestSha256}");
+        }
+        GameDataManifest.RequireFormat(manifest.Format);
+        if (!manifest.IsValid())
+            throw GameDataManifest.Unreadable($"manifest {manifestSha256}");
+
+        var deploy = new GameDataDeploy(schema, log);
+        var interning = new Interning();
+        await Parallel.ForEachAsync(
+            manifest.Templates!.Where(template => deploy.Table(template.Id) is not null),
+            cancellation,
+            async (template, token) =>
+            {
+                var rows = new List<GameDataRow>(template.Parts!.Sum(part => part.Count));
+                foreach (var part in template.Parts!)
+                    new PartReader(template.Id, part, deploy, interning).Read(await ReadFileAsync(folder, part.Sha256!, token), rows);
+                if (!InOrder(rows))
+                    rows.Sort((a, b) => a.Number.CompareTo(b.Number));
+                var table = deploy.Table(template.Id)!;
+                table.Start(rows.Count);
+                foreach (var row in rows)
+                    table.Add(row);
+            });
+
+        var definitionsSha256 = manifest.Definitions!.Sha256!;
+        if (schema?.DefinitionsSha256 is { } generatedFrom && !string.Equals(generatedFrom, definitionsSha256, StringComparison.OrdinalIgnoreCase))
+            log?.Invoke($"The game data deploy {manifestSha256} has definitions different from the ones its code was generated from, " +
+                $"of bookmark {schema.Bookmark}. Generate the game data code again.");
+        return deploy.Snapshot(manifestSha256, manifest.Change!, definitionsSha256);
+    }
+
+    static async Task<byte[]> ReadFileAsync(string folder, string sha256, CancellationToken cancellation)
+    {
+        try
+        {
+            if (StoredFile.IsSha256(sha256))
+                return await File.ReadAllBytesAsync(Path.Combine(folder, "files", sha256), cancellation);
+        }
+        catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
+        {
+        }
+        throw new ToabaException(ErrorCodes.GameDataNotLoaded, $"Game data file {sha256} isn't in {folder}.");
+    }
+
+    static bool InOrder(List<GameDataRow> rows)
+    {
+        for (var i = 1; i < rows.Count; i++)
+            if (rows[i - 1].Number > rows[i].Number)
+                return false;
+        return true;
+    }
+
+    // Parameter IDs and the sorted sets of them, held once for all the rows of a deploy, whose
+    // templates are read in parallel.
+    internal sealed class Interning
+    {
+        readonly ConcurrentDictionary<string, string> names = new(StringComparer.Ordinal);
+        readonly ConcurrentDictionary<string, string>.AlternateLookup<ReadOnlySpan<char>> namesByChars;
+        readonly ConcurrentDictionary<Ids, string[]> sets = new();
+
+        public Interning() => namesByChars = names.GetAlternateLookup<ReadOnlySpan<char>>();
+
+        /// <summary>The property name or string the reader is on.</summary>
+        public string Name(ref Utf8JsonReader reader)
+        {
+            Span<char> buffer = stackalloc char[128];
+            if (reader.ValueSpan.Length <= buffer.Length && !reader.HasValueSequence)
+            {
+                var chars = buffer[..reader.CopyString(buffer)];
+                return namesByChars.TryGetValue(chars, out var held) ? held : Add(chars.ToString());
+            }
+            return Add(reader.GetString()!);
+        }
+
+        public string ComponentPath(string parent, string id) => Add(parent + "." + id);
+
+        public string[] Set(string[] ids, int count)
+        {
+            if (sets.TryGetValue(new Ids(ids, count), out var held))
+                return held;
+            var set = ids[..count];
+            return sets.GetOrAdd(new Ids(set, count), set);
+        }
+
+        string Add(string name) => names.GetOrAdd(name, name);
+
+        readonly struct Ids(string[] ids, int count) : IEquatable<Ids>
+        {
+            ReadOnlySpan<string> Span => ids.AsSpan(0, count);
+
+            public bool Equals(Ids other) => Span.SequenceEqual(other.Span);
+
+            public override bool Equals(object? other) => other is Ids set && Equals(set);
+
+            public override int GetHashCode()
+            {
+                var hash = new HashCode();
+                foreach (var id in Span)
+                    hash.Add(id);
+                return hash.ToHashCode();
+            }
+        }
+    }
+
+    // Reads a part's instances, keeping only each value.
+    sealed class PartReader(long template, GameDataPartFile part, GameDataDeploy deploy, Interning interning)
+    {
+        readonly List<Scratch> scratch = []; // one per nesting depth
+
+        string File => $"part {part.Part} of template {template} ({part.Sha256})";
+
+        public void Read(ReadOnlySpan<byte> json, List<GameDataRow> rows)
+        {
+            var reader = new Utf8JsonReader(json);
+            long? format = null, partTemplate = null, partNumber = null;
+            var instances = false;
+            try
+            {
+                Expect(Next(ref reader), JsonTokenType.StartObject);
+                while (Next(ref reader) == JsonTokenType.PropertyName)
+                {
+                    if (reader.ValueTextEquals("format"u8))
+                        format = Integer(ref Advance(ref reader));
+                    else if (reader.ValueTextEquals("template"u8))
+                        partTemplate = Integer(ref Advance(ref reader));
+                    else if (reader.ValueTextEquals("part"u8))
+                        partNumber = Integer(ref Advance(ref reader));
+                    else if (reader.ValueTextEquals("instances"u8))
+                    {
+                        Instances(ref Advance(ref reader), rows);
+                        instances = true;
+                    }
+                    else
+                        Advance(ref reader).Skip();
+                }
+            }
+            catch (Exception error) when (error is ToabaException or JsonException or FormatException or InvalidOperationException)
+            {
+                // Data of another format may not parse at all.
+                if (format is not null)
+                    GameDataManifest.RequireFormat(format);
+                throw GameDataManifest.Unreadable(File);
+            }
+            GameDataManifest.RequireFormat(format);
+            if (!instances || partTemplate != template || partNumber != part.Part)
+                throw GameDataManifest.Unreadable(File);
+        }
+
+        void Instances(ref Utf8JsonReader reader, List<GameDataRow> rows)
+        {
+            Expect(reader.TokenType, JsonTokenType.StartArray);
+            while (Next(ref reader) != JsonTokenType.EndArray)
+            {
+                Expect(reader.TokenType, JsonTokenType.StartObject);
+                rows.Add(Row(ref reader, null, null, 0));
+            }
+        }
+
+        // An instance's row when instance is null, otherwise a component's.
+        GameDataRow Row(ref Utf8JsonReader reader, GameDataRow? instance, string? path, int depth)
+        {
+            if (scratch.Count == depth)
+                scratch.Add(new Scratch());
+            var values = scratch[depth];
+            values.Count = 0;
+            var row = new GameDataRow(template, deploy, instance, path);
+            long? number = null;
+            while (Next(ref reader) == JsonTokenType.PropertyName)
+            {
+                if (instance is null && reader.ValueTextEquals("id"u8))
+                {
+                    number = Integer(ref Advance(ref reader));
+                    continue;
+                }
+                var id = interning.Name(ref reader);
+                if (Value(ref Advance(ref reader), instance ?? row, path, id, depth) is { } value)
+                    values.Add(id, value);
+            }
+            if (instance is null && number is null)
+                throw GameDataManifest.Unreadable(File);
+            values.Sort();
+            row.Fill(number ?? 0, interning.Set(values.Ids, values.Count), values.Values[..values.Count]);
+            return row;
+        }
+
+        // A component's path is its parameter ID, after its parent component's path.
+        object? Value(ref Utf8JsonReader reader, GameDataRow instance, string? parent, string id, int depth)
+        {
+            switch (reader.TokenType)
+            {
+                case JsonTokenType.String:
+                    return reader.GetString();
+                case JsonTokenType.True:
+                case JsonTokenType.False:
+                    return reader.GetBoolean();
+                case JsonTokenType.Number:
+                    // Beyond 64 bits it reads as a decimal.
+                    return reader.TryGetInt64(out var integer) ? integer : (object)reader.GetDouble();
+                case JsonTokenType.Null:
+                    return null;
+                case JsonTokenType.StartObject:
+                    return Row(ref reader, instance, parent is null ? id : interning.ComponentPath(parent, id), depth + 1);
+                case JsonTokenType.StartArray:
+                    var items = new List<object?>();
+                    while (Next(ref reader) != JsonTokenType.EndArray)
+                        items.Add(Value(ref reader, instance, parent, id, depth));
+                    return items.ToArray();
+                default:
+                    throw GameDataManifest.Unreadable(File);
+            }
+        }
+
+        long Integer(ref Utf8JsonReader reader) =>
+            reader.TokenType == JsonTokenType.Number && reader.TryGetInt64(out var number) ? number : throw GameDataManifest.Unreadable(File);
+
+        ref Utf8JsonReader Advance(ref Utf8JsonReader reader)
+        {
+            Next(ref reader);
+            return ref reader;
+        }
+
+        JsonTokenType Next(ref Utf8JsonReader reader) => reader.Read() ? reader.TokenType : throw GameDataManifest.Unreadable(File);
+
+        void Expect(JsonTokenType token, JsonTokenType expected)
+        {
+            if (token != expected)
+                throw GameDataManifest.Unreadable(File);
+        }
+    }
+
+    // A row's values as they are read, before they are sorted by parameter ID.
+    sealed class Scratch
+    {
+        public string[] Ids = new string[16];
+        public object[] Values = new object[16];
+        public int Count;
+
+        public void Add(string id, object value)
+        {
+            if (Count == Ids.Length)
+            {
+                Array.Resize(ref Ids, Count * 2);
+                Array.Resize(ref Values, Count * 2);
+            }
+            Ids[Count] = id;
+            Values[Count++] = value;
+        }
+
+        public void Sort()
+        {
+            for (var i = 1; i < Count; i++)
+                if (string.CompareOrdinal(Ids[i - 1], Ids[i]) > 0)
+                {
+                    Array.Sort(Ids, Values, 0, Count, StringComparer.Ordinal);
+                    return;
+                }
+        }
+    }
+}

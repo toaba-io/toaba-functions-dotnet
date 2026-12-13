@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- Runs on whatever runtime the customer's SDK has. -->
+    <RollForward>Major</RollForward>
+    <UseAppHost>false</UseAppHost>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Reflection.MetadataLoadContext" Version="11.0.1" />
+    <Compile Include="..\Toaba.Functions\Hosting\HostedBinding.cs" Link="HostedBinding.cs" />
+  </ItemGroup>
+
+</Project>

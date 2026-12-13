@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Toaba.Functions/Toaba.Functions.csproj" />
+    <Project Path="src/Toaba.Functions.Manifest/Toaba.Functions.Manifest.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Toaba.Functions.Tests/Toaba.Functions.Tests.csproj" />
+  </Folder>
+</Solution>

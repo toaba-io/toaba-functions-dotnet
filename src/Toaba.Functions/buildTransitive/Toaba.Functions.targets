@@ -1,0 +1,38 @@
+<Project>
+
+  <PropertyGroup>
+    <ToabaFunctionsManifestTool Condition="'$(ToabaFunctionsManifestTool)' == ''">$(MSBuildThisFileDirectory)..\tools\Toaba.Functions.Manifest.dll</ToabaFunctionsManifestTool>
+    <_ToabaFunctionsTool>&quot;$([MSBuild]::ValueOrDefault('$(DOTNET_HOST_PATH)', 'dotnet'))&quot; &quot;$(ToabaFunctionsManifestTool)&quot;</_ToabaFunctionsTool>
+  </PropertyGroup>
+
+  <!-- The description is of this project's functions, not of the libraries it references. -->
+  <ItemDefinitionGroup>
+    <ProjectReference>
+      <GlobalPropertiesToRemove>ToabaFunctionsDescription;%(GlobalPropertiesToRemove)</GlobalPropertiesToRemove>
+    </ProjectReference>
+  </ItemDefinitionGroup>
+
+  <Target Name="WriteFunctionsReferences">
+    <PropertyGroup>
+      <_ToabaFunctionsReferences>$(IntermediateOutputPath)toaba-functions-references.txt</_ToabaFunctionsReferences>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(_ToabaFunctionsReferences)" Lines="@(ReferencePath->'%(FullPath)')" Overwrite="true" WriteOnlyWhenDifferent="true" />
+  </Target>
+
+  <Target Name="WriteFunctionsManifest" AfterTargets="CopyFilesToOutputDirectory" DependsOnTargets="WriteFunctionsReferences" Condition="'$(IsTestProject)' != 'true' and '$(IsTestingPlatformApplication)' != 'true'"
+          Inputs="@(IntermediateAssembly);$(ToabaFunctionsManifestTool);$(_ToabaFunctionsReferences)" Outputs="$(OutDir)functions.json">
+    <Exec Command="$(_ToabaFunctionsTool) &quot;@(IntermediateAssembly->'%(FullPath)')&quot; &quot;$(_ToabaFunctionsReferences)&quot; &quot;$(OutDir)functions.json&quot;" />
+  </Target>
+
+  <!-- For a game's generated code: dotnet build -p:ToabaFunctionsDescription=<file>. -->
+  <Target Name="DescribeFunctions" AfterTargets="Build" DependsOnTargets="WriteFunctionsReferences" Condition="'$(ToabaFunctionsDescription)' != '' and '$(IsTestProject)' != 'true' and '$(IsTestingPlatformApplication)' != 'true'">
+    <Exec Command="$(_ToabaFunctionsTool) describe &quot;@(IntermediateAssembly->'%(FullPath)')&quot; &quot;$(_ToabaFunctionsReferences)&quot; &quot;$(ToabaFunctionsDescription)&quot;" />
+  </Target>
+
+  <Target Name="PublishFunctionsManifest" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(IsTestProject)' != 'true' and '$(IsTestingPlatformApplication)' != 'true'">
+    <ItemGroup>
+      <ResolvedFileToPublish Include="$(OutDir)functions.json" RelativePath="functions.json" />
+    </ItemGroup>
+  </Target>
+
+</Project>
