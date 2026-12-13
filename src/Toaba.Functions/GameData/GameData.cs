@@ -45,11 +45,16 @@ public static class GameData
     public static bool TryFind<T>(string key, [NotNullWhen(true)] out T? document) where T : GameDataDocument =>
         (document = Current?.Documents<T>().Lookup(key)) is not null;
 
+    /// <summary>The run's reset for a counter, null without game data or one; throws when it can't be loaded or read.</summary>
+    internal static CounterReset? Reset(long counter) => run.Value is { } current ? Of(current)?.Reset(counter) : null;
+
     /// <summary>The run's snapshot.</summary>
     internal static GameDataSnapshot Snapshot => Current
         ?? throw new ToabaException(ErrorCodes.GameDataNotLoaded, "The app has no published game data.");
 
-    static GameDataSnapshot? Current => run.Value switch
+    static GameDataSnapshot? Current => Of(run.Value);
+
+    static GameDataSnapshot? Of(Run? current) => current switch
     {
         null => throw new ToabaException(
             ErrorCodes.GameDataNotLoaded, "Game data is read while a function runs, or in unit tests inside TestGameData.Use."),

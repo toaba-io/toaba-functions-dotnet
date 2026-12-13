@@ -51,7 +51,16 @@ internal static class GameDataReader
         if (schema?.DefinitionsSha256 is { } generatedFrom && !string.Equals(generatedFrom, definitionsSha256, StringComparison.OrdinalIgnoreCase))
             log?.Invoke($"The game data deploy {manifestSha256} has definitions different from the ones its code was generated from, " +
                 $"of bookmark {schema.Bookmark}. Generate the game data code again.");
-        return deploy.Snapshot(manifestSha256, manifest.Change!, definitionsSha256);
+        var resets = new Dictionary<long, CounterReset?>();
+        foreach (var counter in manifest.Counters ?? [])
+            if (counter is { Reset.ValueKind: not (JsonValueKind.Null or JsonValueKind.Undefined) })
+            {
+                var reset = CounterReset.Read(counter.Reset);
+                resets[counter.Number] = reset;
+                if (reset is null)
+                    log?.Invoke($"Game data counter {counter.Number} resets by {counter.Reset.GetRawText()}, which this version of Toaba.Functions can't read: setting it fails.");
+            }
+        return deploy.Snapshot(manifestSha256, manifest.Change!, definitionsSha256, resets);
     }
 
     static async Task<byte[]> ReadFileAsync(string folder, string sha256, CancellationToken cancellation)

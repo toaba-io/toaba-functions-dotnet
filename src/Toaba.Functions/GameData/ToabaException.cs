@@ -1,7 +1,7 @@
 namespace Toaba
 {
     /// <summary>
-    /// Thrown by game data reads that fail. A function that lets it through fails with its
+    /// Thrown by game data reads and counter writes that fail. A function that lets it through fails with its
     /// <see cref="Status"/> and <see cref="Code"/>, or with <c>function_failed</c> when the status is 0.
     /// </summary>
     public sealed class ToabaException : Exception
@@ -33,5 +33,8 @@ namespace Toaba
 
         /// <summary>The game data's files couldn't be read.</summary>
         public const string GameDataUnreadable = "game_data_unreadable";
+
+        /// <summary>A counter's reset is newer than this version reads, with status 500: deploy the functions again.</summary>
+        public const string CounterResetUnsupported = "counter_reset_unsupported";
     }
 }

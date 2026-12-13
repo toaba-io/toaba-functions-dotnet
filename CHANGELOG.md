@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0
+
+- Counters reset on the period set in the game data: `Counter.Value` is 0 once the value has lapsed.
+- `Counter.ExpireTime`: when the value lapses.
+- `new PlayerState(startTime, utcOffsetMinutes)` and `PlayerState.At(startTime)` for tests that cross a reset.
+- A counter write can fail with `game_data_unavailable` or the new `counter_reset_unsupported`.
+- Deploy your functions again to get resets.
+
 ## 0.1.0
 
 - `[Function("name")]` makes a public method a function your game calls, with `{name}` segments in the route filling its parameters.

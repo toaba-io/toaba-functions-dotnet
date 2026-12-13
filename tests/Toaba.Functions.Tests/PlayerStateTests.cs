@@ -1,3 +1,5 @@
+using Toaba.Functions.Hosting;
+
 namespace Toaba.Functions.Tests;
 
 public class PlayerStateTests
@@ -58,7 +60,7 @@ public class PlayerStateTests
     [Fact]
     public void Starts_counters_at_0_and_sets_them_at_the_start_time()
     {
-        var state = new PlayerState(Start, [], []);
+        var state = HostedState.Create(Start, [], []);
         var pity = state.Counter(Pity);
 
         Assert.Equal((0, null), (pity.Value, pity.UpdateTime));
@@ -71,7 +73,7 @@ public class PlayerStateTests
     [Fact]
     public void Reads_the_players_state_as_given()
     {
-        var state = new PlayerState(Start, [(41, 100)], [(Pity, 3, Earlier)]);
+        var state = HostedState.Create(Start, [(41, 100)], [(Pity, 3, Earlier)]);
 
         Assert.Equal(Start, state.StartTime);
         Assert.Equal(100, state.Quantity(Gold));
@@ -81,7 +83,7 @@ public class PlayerStateTests
     [Fact]
     public void Changes_are_net_deltas_and_the_counters_set()
     {
-        var state = new PlayerState(Start, [(41, 100), (42, 5)], [(Pity, 3, Earlier), (new PlayerCounter(15, 0), 9, Earlier)]);
+        var state = HostedState.Create(Start, [(41, 100), (42, 5)], [(Pity, 3, Earlier), (new PlayerCounter(15, 0), 9, Earlier)]);
         state.Remove(Gold, 30);
         state.Add(Gold, 10);
         state.Add(Gems, 1);
@@ -89,8 +91,8 @@ public class PlayerStateTests
         state.Counter(Pity).Set(3);
         state.Counter(new PlayerCounter(16, 0));
 
-        Assert.Equal([(41L, -20L)], state.ItemChanges);
-        Assert.Equal([(Pity, 3L)], state.CounterChanges);
+        Assert.Equal([(41L, -20L)], HostedState.ItemChanges(state));
+        Assert.Equal([(Pity, 3L)], HostedState.CounterChanges(state));
     }
 
     [Fact]

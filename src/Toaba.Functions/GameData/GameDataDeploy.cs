@@ -50,8 +50,8 @@ namespace Toaba
                       "a type registered later is read from the next deploy read."));
 
         /// <summary>The deploy's typed objects, once read.</summary>
-        public GameDataSnapshot Snapshot(string manifestSha256, string change, string definitionsSha256) =>
-            new GameDataSnapshot(manifestSha256, change, definitionsSha256, this);
+        public GameDataSnapshot Snapshot(string manifestSha256, string change, string definitionsSha256, Dictionary<long, CounterReset?> resets) =>
+            new GameDataSnapshot(manifestSha256, change, definitionsSha256, this, resets);
 
         /// <param name="path">The component's parameter IDs from the instance, joined by ".", or null.</param>
         /// <param name="expected">What the read expected, such as "a 32-bit integer".</param>

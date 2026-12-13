@@ -17,7 +17,7 @@ internal partial class StoredFile
     private static partial Regex Hex();
 }
 
-// A deploy's manifest file: the parts of each template's instances.
+// A deploy's manifest file: the parts of each template's instances, and how each counter resets.
 internal sealed class GameDataManifest
 {
     public const int KnownFormat = 1;
@@ -28,6 +28,7 @@ internal sealed class GameDataManifest
     public string? Change { get; set; }
     public GameDataTemplate[]? Templates { get; set; }
     public StoredFile? Definitions { get; set; }
+    public GameDataCounter?[]? Counters { get; set; }
 
     public bool IsValid() =>
         Change is not null && (Definitions?.IsValid() ?? false) && Templates is not null
@@ -56,4 +57,10 @@ internal sealed class GameDataPartFile : StoredFile
 {
     public int Part { get; set; }
     public int Count { get; set; }
+}
+
+internal sealed class GameDataCounter
+{
+    public long Number { get; set; }
+    public JsonElement Reset { get; set; }
 }

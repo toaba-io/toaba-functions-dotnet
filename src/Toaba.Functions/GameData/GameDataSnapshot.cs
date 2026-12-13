@@ -7,23 +7,32 @@ namespace Toaba
     public sealed class GameDataSnapshot
     {
         readonly GameDataDeploy deploy;
+        readonly Dictionary<long, CounterReset?> resets;
 
         internal string ManifestSha256 { get; }
         internal string Change { get; }
         internal string DefinitionsSha256 { get; }
 
         /// <param name="deploy">The deploy read, which holds the registered types' tables.</param>
-        internal GameDataSnapshot(string manifestSha256, string change, string definitionsSha256, GameDataDeploy deploy)
+        internal GameDataSnapshot(string manifestSha256, string change, string definitionsSha256, GameDataDeploy deploy, Dictionary<long, CounterReset?> resets)
         {
             ManifestSha256 = manifestSha256;
             Change = change;
             DefinitionsSha256 = definitionsSha256;
             this.deploy = deploy;
+            this.resets = resets;
         }
 
         internal GameDataDocumentTable<T> Documents<T>() where T : GameDataDocument => (GameDataDocumentTable<T>)deploy.Registered(typeof(T));
 
         internal GameDataSingletonTable<T> Singleton<T>() where T : GameDataSingleton => (GameDataSingletonTable<T>)deploy.Registered(typeof(T));
+
+        /// <exception cref="ToabaException"><c>counter_reset_unsupported</c> when this version can't read the counter's reset.</exception>
+        internal CounterReset? Reset(long counter) =>
+            !resets.TryGetValue(counter, out var reset)
+                ? null
+                : reset ?? throw new ToabaException(ErrorCodes.CounterResetUnsupported,
+                    $"Counter {counter}'s reset isn't supported by the version of Toaba.Functions these functions were deployed with. Deploy them again.", 500);
     }
 
     // A template's instances, read into its registered type.

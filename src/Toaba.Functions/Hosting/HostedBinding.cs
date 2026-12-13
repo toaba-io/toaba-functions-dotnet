@@ -8,7 +8,7 @@ namespace Toaba.Functions.Hosting;
 public static class HostedBinding
 {
     /// <summary>The level of this release, raised by any release that adds something a function can use.</summary>
-    public const int Level = 1;
+    public const int Level = 2;
 
     // By name, so the tool describing functions for a game, which reads types that aren't loaded,
     // agrees with the server. Functions register no services of their own, so these are all of them;

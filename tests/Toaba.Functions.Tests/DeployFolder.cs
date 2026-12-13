@@ -46,7 +46,8 @@ sealed class DeployFolder : IDisposable
         File($$"""{"format": 1, "template": {{template}}, "part": {{part}}, "instances": [{{string.Join(", ", instances)}}]}""");
 
     public void Deploy(
-        string change, (long Template, string[] Parts)[] templates, int format = 1, string definitions = Definitions)
+        string change, (long Template, string[] Parts)[] templates, int format = 1, string definitions = Definitions,
+        (long Number, object? Reset)[]? counters = null)
     {
         DefinitionsSha256 = File(definitions);
         ManifestSha256 = File(JsonSerializer.Serialize(new
@@ -59,7 +60,7 @@ sealed class DeployFolder : IDisposable
                 id = template.Template,
                 parts = template.Parts.Select((sha256, part) => new { part, count = 1, sha256, size_bytes = 1 }),
             }),
-            counters = Array.Empty<object>(),
+            counters = (counters ?? []).Select(counter => new { number = counter.Number, reset = counter.Reset }),
         }));
     }
 
