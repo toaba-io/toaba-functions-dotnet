@@ -34,6 +34,7 @@ public sealed class PackedSample : IAsyncLifetime
     }
 
     const string Gifts = """
+        using Microsoft.AspNetCore.Http;
         using Toaba;
         using Toaba.Functions;
 
@@ -47,6 +48,12 @@ public sealed class PackedSample : IAsyncLifetime
                 state.Add(new Item(item), quantity);
                 return state.Quantity(new Item(item));
             }
+
+            [Function("tags")]
+            public static int Tag(List<string> tags) => tags.Count;
+
+            [Function("webhook")]
+            public static Task Webhook(HttpContext http) => http.Response.WriteAsync("ok");
         }
         """;
 
@@ -65,7 +72,7 @@ public class PackageTests(PackedSample sample) : IClassFixture<PackedSample>
     [Fact]
     public void Publishing_writes_the_functions_manifest()
     {
-        Assert.Equal("{\"format\":1,\"level\":1,\"functions\":[\"give\",\"hello\",\"levels/{level}/score\"]}\n",
+        Assert.Equal("{\"format\":1,\"level\":1,\"functions\":[\"give\",\"hello\",\"levels/{level}/score\",\"tags\",\"webhook\"]}\n",
             File.ReadAllText(Path.Combine(sample.Published, "functions.json")));
     }
 
@@ -86,7 +93,9 @@ public class PackageTests(PackedSample sample) : IClassFixture<PackedSample>
         Assert.False((bool)score["state"]!);
         Assert.Equal(["item", "quantity"], give["parameters"]!.AsArray().Select(parameter => (string)parameter!["name"]!));
         Assert.True((bool)give["state"]!);
+        Assert.Equal("""[{"name":"tags","field":"tags","route":false,"optional":false,"type":{"kind":"list","item":{"kind":"string"}}}]""",
+            functions["tags"]["parameters"]!.ToJsonString());
         Assert.Equal(["Hello.ScoreResult"], description["types"]!.AsObject().Select(type => type.Key));
-        Assert.Empty(description["raw"]!.AsArray());
+        Assert.Equal(["webhook"], description["raw"]!.AsArray().Select(route => (string)route!));
     }
 }

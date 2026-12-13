@@ -36,8 +36,10 @@ with your generated game data is covered in
 Toaba runs functions built with every published version of this package, so releases only add to
 it: a project that builds today keeps building and running. A build that uses a version newer than
 Toaba runs yet is refused by `toaba functions deploy`; stay on the earlier version until it is
-supported. `Toaba.Functions.Hosting` is for Toaba's servers and is outside this promise. Requires
-the .NET 11 SDK; projects target `net11.0`.
+supported. Toaba runs your functions with its own copy of this package, so a fix in a newer release
+reaches your functions the next time you deploy after Toaba runs that release.
+`Toaba.Functions.Hosting` is for Toaba's servers and is outside this promise. Requires the .NET 11
+SDK; projects target `net11.0`.
 
 ## Documentation
 
@@ -53,6 +55,10 @@ dotnet build
 dotnet test
 dotnet pack src/Toaba.Functions -o artifacts
 ```
+
+After a release is live on nuget.org, set `PackageValidationBaselineVersion` in
+`src/Toaba.Functions/Toaba.Functions.csproj` to its version, so each release is checked against the
+one before; setting it earlier breaks restore.
 
 ## License
 

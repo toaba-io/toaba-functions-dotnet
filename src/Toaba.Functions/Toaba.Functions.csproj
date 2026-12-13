@@ -13,6 +13,8 @@
     <NoWarn>$(NoWarn);CS1573;CS1591</NoWarn>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <EnablePackageValidation>true</EnablePackageValidation>
+    <PackageValidationBaselineVersion>0.1.0</PackageValidationBaselineVersion>
     <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);PackManifestTool</TargetsForTfmSpecificContentInPackage>
   </PropertyGroup>
 

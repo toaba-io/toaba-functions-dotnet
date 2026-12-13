@@ -21,8 +21,10 @@ Building the project writes `functions.json` next to it, which `toaba functions 
 Toaba runs functions built with every published version of this package, so releases only add to
 it: a project that builds today keeps building and running. A build that uses a version newer than
 Toaba runs yet is refused by `toaba functions deploy`; stay on the earlier version until it is
-supported. `Toaba.Functions.Hosting` is for Toaba's servers and is outside this promise. Requires
-the .NET 11 SDK; projects target `net11.0`.
+supported. Toaba runs your functions with its own copy of this package, so a fix in a newer release
+reaches your functions the next time you deploy after Toaba runs that release.
+`Toaba.Functions.Hosting` is for Toaba's servers and is outside this promise. Requires the .NET 11
+SDK; projects target `net11.0`.
 
 ## Documentation
 
