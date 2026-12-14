@@ -16,5 +16,15 @@ namespace Toaba
                 list[i] = read(values[i]);
             return list;
         }
+
+        /// <summary>Each value read with <paramref name="read"/>, into a list a record can change.</summary>
+        public static List<T> ToList<T>(IReadOnlyList<GameDataValue> values, Func<GameDataValue, T> read)
+        {
+            var count = values?.Count ?? 0;
+            var list = new List<T>(count);
+            for (var i = 0; i < count; i++)
+                list.Add(read(values![i]));
+            return list;
+        }
     }
 }

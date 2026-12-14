@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.CompilerServices;
 
 namespace Toaba
 {
@@ -32,6 +34,16 @@ namespace Toaba
         /// <summary>The last registration, or null.</summary>
         internal static GameDataRegistration? Registered => registered;
 
+        /// <summary>The registered player data type, running its assembly's module initializer first when needed.</summary>
+        internal static GameDataType Record(Type type)
+        {
+            RuntimeHelpers.RunModuleConstructor(type.Module.ModuleHandle);
+            return registered?.Records.TryGetValue(type, out var found) == true
+                ? found!
+                : throw new InvalidOperationException(
+                    registered?.Refusal ?? $"{type.Name} isn't registered player data. Generate the game data code again.");
+        }
+
         static string? Repeated(GameDataType[] types)
         {
             var templates = new HashSet<long>();
@@ -45,19 +57,24 @@ namespace Toaba
     /// <summary>How generated game data code reads a template's instances.</summary>
     public abstract class GameDataType
     {
-        readonly Func<GameDataType, GameDataTable> newTable;
+        readonly Func<GameDataType, GameDataTable>? newTable;
 
-        GameDataType(long template, string name, Type type, Func<GameDataType, GameDataTable> newTable)
+        GameDataType(long template, string name, Type type, Func<GameDataType, GameDataTable>? newTable,
+            Func<GameDataRow, PlayerData>? readRecord, Action<PlayerData, RecordWriter>? writeRecord)
         {
             Template = template;
             Name = name;
             Type = type;
             this.newTable = newTable;
+            ReadRecord = readRecord;
+            WriteRecord = writeRecord;
         }
 
         internal long Template { get; }
         internal string Name { get; }
         internal Type Type { get; }
+        internal Func<GameDataRow, PlayerData>? ReadRecord { get; }
+        internal Action<PlayerData, RecordWriter>? WriteRecord { get; }
 
         /// <summary>A document template, read with <paramref name="read"/>, found by the text parameter <paramref name="key"/> when it has one.</summary>
         public static GameDataType Document<T>(long template, string name, Func<GameDataRow, T> read, string? key = null)
@@ -65,7 +82,7 @@ namespace Toaba
         {
             if (read == null)
                 throw new ArgumentNullException(nameof(read));
-            return new Registered(template, name, typeof(T), type => new GameDataDocumentTable<T>(type, read, key));
+            return new Registered(template, name, typeof(T), type => new GameDataDocumentTable<T>(type, read, key), null, null);
         }
 
         /// <summary>A singleton template, read with <paramref name="read"/>.</summary>
@@ -74,19 +91,31 @@ namespace Toaba
         {
             if (read == null)
                 throw new ArgumentNullException(nameof(read));
-            return new Registered(template, name, typeof(T), type => new GameDataSingletonTable<T>(type, read));
+            return new Registered(template, name, typeof(T), type => new GameDataSingletonTable<T>(type, read), null, null);
         }
 
-        /// <summary>An empty table for one deploy's instances of the template.</summary>
-        internal GameDataTable NewTable() => newTable(this);
+        /// <summary>A player data template, its records read with <paramref name="read"/> and written with <paramref name="write"/>.</summary>
+        public static GameDataType Record<T>(long template, string name, Func<GameDataRow, T> read, Action<T, RecordWriter> write)
+            where T : PlayerData
+        {
+            if (read == null)
+                throw new ArgumentNullException(nameof(read));
+            if (write == null)
+                throw new ArgumentNullException(nameof(write));
+            return new Registered(template, name, typeof(T), null, read, (value, writer) => write((T)value, writer));
+        }
+
+        /// <summary>An empty table for one deploy's instances of the template; null for player data, which a deploy has none of.</summary>
+        internal GameDataTable? NewTable() => newTable?.Invoke(this);
 
         /// <summary>How warnings and errors name the template, such as "Hero (2)".</summary>
         internal string Label => $"{Name} ({Template})";
 
         sealed class Registered : GameDataType
         {
-            public Registered(long template, string name, Type type, Func<GameDataType, GameDataTable> newTable)
-                : base(template, name, type, newTable)
+            public Registered(long template, string name, Type type, Func<GameDataType, GameDataTable>? newTable,
+                Func<GameDataRow, PlayerData>? readRecord, Action<PlayerData, RecordWriter>? writeRecord)
+                : base(template, name, type, newTable, readRecord, writeRecord)
             {
             }
         }
@@ -101,11 +130,13 @@ namespace Toaba
             DefinitionsSha256 = definitionsSha256;
             Types = types;
             Refusal = refusal;
+            Records = types.Where(type => type.ReadRecord != null).ToDictionary(type => type.Type);
         }
 
         public string? Bookmark { get; }
         public string? DefinitionsSha256 { get; }
         public IReadOnlyList<GameDataType> Types { get; }
+        public Dictionary<Type, GameDataType> Records { get; }
         public string? Refusal { get; }
     }
 }

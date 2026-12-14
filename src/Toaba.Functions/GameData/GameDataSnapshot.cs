@@ -13,6 +13,8 @@ namespace Toaba
         internal string Change { get; }
         internal string DefinitionsSha256 { get; }
 
+        internal GameDataDeploy Deploy => deploy;
+
         /// <param name="deploy">The deploy read, which holds the registered types' tables.</param>
         internal GameDataSnapshot(string manifestSha256, string change, string definitionsSha256, GameDataDeploy deploy, Dictionary<long, CounterReset?> resets)
         {

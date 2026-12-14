@@ -11,7 +11,8 @@ namespace Toaba
     public readonly struct GameDataValue
     {
         const long MaxSeconds = long.MaxValue / TimeSpan.TicksPerSecond;
-        static readonly string[] TimeFormats = { "yyyy-MM-dd'T'HH:mm:ssK", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK" };
+        internal const string TimeFormat = "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK";
+        static readonly string[] TimeFormats = { "yyyy-MM-dd'T'HH:mm:ssK", TimeFormat };
 
         readonly object? value;
         readonly GameDataRow? row;

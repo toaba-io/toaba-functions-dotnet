@@ -23,10 +23,12 @@ static class Catalog
 
     public static readonly string[] Markers = ["""{"id": 30}"""];
 
+    public static readonly string[] Units = ["""{"id": 40}""", """{"id": 41}"""];
+
     // A later deploy, where hero 2 is a wizard.
     public static DeployFolder Second() =>
         Deploy("c2", [Heroes[1], """{"id": 2, "k3x9ab2f": "wizard", "z9x8c7v6": {"b5n4m3q2": 50}}"""]);
 
     public static DeployFolder Deploy(string change = "c1", string[]? heroes = null) =>
-        DeployFolder.Of(change, (2, heroes ?? Heroes), (4, Settings), (7, Markers), (8, Currencies), (9, Shards));
+        DeployFolder.Of(change, (2, heroes ?? Heroes), (3, Units), (4, Settings), (7, Markers), (8, Currencies), (9, Shards));
 }

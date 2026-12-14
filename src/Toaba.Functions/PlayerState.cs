@@ -1,6 +1,9 @@
+using System.Diagnostics.CodeAnalysis;
+using StoredRecord = (long Template, string Key, System.ReadOnlyMemory<byte> Data, System.DateTimeOffset CreateTime, System.DateTimeOffset UpdateTime);
+
 namespace Toaba.Functions;
 
-/// <summary>The player's items and counters as the call started. What the function changes is kept when it returns.</summary>
+/// <summary>The player's items, counters and records as the call started. What the function changes is kept when it returns.</summary>
 public sealed class PlayerState
 {
     readonly Dictionary<long, long> quantities;
@@ -8,19 +11,21 @@ public sealed class PlayerState
     readonly (PlayerCounter Counter, long Value, DateTimeOffset? UpdateTime, DateTimeOffset? ExpireTime)[] stored;
     readonly Dictionary<PlayerCounter, int> positions;
     readonly Dictionary<PlayerCounter, Counter> counters = [];
+    readonly StoredRecord[] storedRecords;
     readonly TimeSpan utcOffset;
+    PlayerRecords? records;
 
-    /// <summary>For tests: a player who owns nothing, at the current time. Fill it with <see cref="Add"/>.</summary>
-    public PlayerState() : this(DateTimeOffset.UtcNow, 0, [], []) { }
+    /// <summary>For tests: a player who owns nothing, at the current time. Fill it with <see cref="Add(IOwnable, long)"/>.</summary>
+    public PlayerState() : this(DateTimeOffset.UtcNow, 0, [], [], []) { }
 
     /// <summary>
     /// For tests: a player who owns nothing, in a call that starts at <paramref name="startTime"/> in an app whose
     /// local time, which counters reset by, is UTC plus <paramref name="utcOffsetMinutes"/>, from -720 to 840.
     /// </summary>
-    public PlayerState(DateTimeOffset startTime, int utcOffsetMinutes = 0) : this(startTime, utcOffsetMinutes, [], []) { }
+    public PlayerState(DateTimeOffset startTime, int utcOffsetMinutes = 0) : this(startTime, utcOffsetMinutes, [], [], []) { }
 
     internal PlayerState(DateTimeOffset startTime, int utcOffsetMinutes, (long Item, long Quantity)[] items,
-        (PlayerCounter Counter, long Value, DateTimeOffset? UpdateTime, DateTimeOffset? ExpireTime)[] counters)
+        (PlayerCounter Counter, long Value, DateTimeOffset? UpdateTime, DateTimeOffset? ExpireTime)[] counters, StoredRecord[] records)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(utcOffsetMinutes, -720);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(utcOffsetMinutes, 840);
@@ -31,6 +36,7 @@ public sealed class PlayerState
         positions = new(counters.Length);
         for (var i = 0; i < counters.Length; i++)
             positions[counters[i].Counter] = i;
+        storedRecords = records;
     }
 
     /// <summary>When the call started, the update time of the counters it sets. Use it as the current time, so a second run of the same call decides the same.</summary>
@@ -65,6 +71,28 @@ public sealed class PlayerState
         return counters[counter] = new Counter(counter, value, updateTime, expireTime, StartTime, utcOffset);
     }
 
+    /// <summary>Gives the player a record under a new key, which <see cref="PlayerRecord.Key"/> then holds; returns the record.</summary>
+    public T Add<T>(T record) where T : PlayerRecord => Records.Add(record, null);
+
+    /// <summary>Gives the player a record under <paramref name="key"/>: 1 to 64 letters, digits, _ or -, not one the player has.</summary>
+    public T Add<T>(T record, string key) where T : PlayerRecord => Records.Add(record, key ?? throw new ArgumentNullException(nameof(key)));
+
+    /// <summary>The player's records of a template, in the order they were added unless keys were given.</summary>
+    public IReadOnlyList<T> All<T>() where T : PlayerRecord => Records.All<T>();
+
+    /// <summary>The player's record with a key, the one generated on <see cref="Add{T}(T)"/> or given; 404 <c>not_found</c> when there is none.</summary>
+    public T Find<T>(string key) where T : PlayerRecord => Records.Find<T>(key)
+        ?? throw new ToabaException(ErrorCodes.NotFound, $"The player has no {typeof(T).Name} record with key {key}.", 404);
+
+    /// <summary>The player's record with a key, if there is one.</summary>
+    public bool TryFind<T>(string key, [NotNullWhen(true)] out T? record) where T : PlayerRecord => (record = Records.Find<T>(key)) is not null;
+
+    /// <summary>Takes the record from the player; false when it was not the player's.</summary>
+    public bool Remove(PlayerRecord record) => Records.Remove(record);
+
+    /// <summary>The player's one record of a template, with each value at its default when the player has none yet.</summary>
+    public T Get<T>() where T : PlayerSingleton => Records.Get<T>();
+
     /// <summary>For tests: the same player in a later call that starts at <paramref name="startTime"/>, with what this call changed kept.</summary>
     public PlayerState At(DateTimeOffset startTime)
     {
@@ -78,7 +106,8 @@ public sealed class PlayerState
                 else
                     kept.Add(entry);
             }
-        return new(startTime, (int)utcOffset.TotalMinutes, [.. quantities.Select(item => (item.Key, item.Value))], [.. kept]);
+        return new(startTime, (int)utcOffset.TotalMinutes, [.. quantities.Select(item => (item.Key, item.Value))], [.. kept],
+            Records.After(StartTime));
     }
 
     internal IEnumerable<(long Item, long Delta)> ItemChanges =>
@@ -86,6 +115,10 @@ public sealed class PlayerState
 
     internal IEnumerable<(PlayerCounter Counter, long Value)> CounterChanges =>
         counters.Where(counter => counter.Value.Changed).Select(counter => (counter.Key, counter.Value.Value));
+
+    internal IReadOnlyList<(long Template, string Key, byte[]? Data)> RecordChanges => records?.Changes() ?? [];
+
+    PlayerRecords Records => records ??= new(storedRecords);
 
     void Change(long item, long delta)
     {

@@ -1,5 +1,8 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
+using GameDefinitions;
+using Microsoft.AspNetCore.Http;
 
 namespace Toaba.Functions.Tests;
 
@@ -72,7 +75,7 @@ public class PackageTests(PackedSample sample) : IClassFixture<PackedSample>
     [Fact]
     public void Publishing_writes_the_functions_manifest()
     {
-        Assert.Equal("{\"format\":1,\"level\":2,\"functions\":[\"give\",\"hello\",\"levels/{level}/score\",\"tags\",\"webhook\"]}\n",
+        Assert.Equal("{\"format\":1,\"level\":3,\"functions\":[\"give\",\"hello\",\"levels/{level}/score\",\"tags\",\"webhook\"]}\n",
             File.ReadAllText(Path.Combine(sample.Published, "functions.json")));
     }
 
@@ -97,5 +100,27 @@ public class PackageTests(PackedSample sample) : IClassFixture<PackedSample>
             functions["tags"]["parameters"]!.ToJsonString());
         Assert.Equal(["Hello.ScoreResult"], description["types"]!.AsObject().Select(type => type.Key));
         Assert.Equal(["webhook"], description["raw"]!.AsArray().Select(route => (string)route!));
+    }
+
+    [Fact]
+    public async Task Refuses_game_data_and_player_data_in_what_a_game_sends_or_receives()
+    {
+        var references = Path.Combine(sample.Folder, "references.txt");
+        File.WriteAllLines(references, new[] { AppContext.BaseDirectory, RuntimeEnvironment.GetRuntimeDirectory(), Path.GetDirectoryName(typeof(HttpContext).Assembly.Location)! }
+            .SelectMany(folder => Directory.GetFiles(folder, "*.dll")));
+        var tool = Path.Combine(sample.Folder, "packages", "toaba.functions", "0.1.0", "tools", "Toaba.Functions.Manifest.dll");
+
+        var result = await Process.RunAndCaptureTextAsync("dotnet",
+            [tool, "describe", typeof(Studio.Refused).Assembly.Location, references, Path.Combine(sample.Folder, "refused.json")], TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, result.ExitStatus.ExitCode);
+        Assert.Equal(
+            [
+                "error : Loadout.Saved: Preferences is player data, which the game reads through its state: pass the record's Key.",
+                "error : Refused.Boost's result: Stats is game data, which the game has already: pass its number or key.",
+                "error : Refused.Boost's stats: Stats is game data, which the game has already: pass its number or key.",
+                "error : Refused.Unit's result: OwnedUnit is player data, which the game reads through its state: pass the record's Key.",
+            ],
+            result.StandardError.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Order(StringComparer.Ordinal));
     }
 }

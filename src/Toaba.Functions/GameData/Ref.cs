@@ -1,10 +1,6 @@
 namespace Toaba
 {
-    /// <summary>
-    /// A reference to a document, resolved in the deploy it was read from.
-    /// <typeparamref name="T"/> is a document type, or an interface such as
-    /// <see cref="IOwnable"/> that documents of several templates implement.
-    /// </summary>
+    /// <summary>A reference to a document of type or interface <typeparamref name="T"/>, resolved in the deploy it was read from, else in the call's.</summary>
     public readonly struct Ref<T> where T : class, IGameDataDocument
     {
         readonly IGameDataDocuments[]? tables; // the table of T, or of each type that implements T
@@ -23,6 +19,12 @@ namespace Toaba
         /// </summary>
         public static Ref<T> Of(GameDataValue value) => new Ref<T>(value.Reference() ?? 0, value.Deploy);
 
+        /// <summary>A reference to the document, or none for null.</summary>
+        public static Ref<T> Of(T? document) => new Ref<T>(document?.Number ?? 0, null);
+
+        /// <summary>A reference to the document, or none for null.</summary>
+        public static implicit operator Ref<T>(T? document) => Of(document);
+
         /// <summary>The number of the instance referred to; 0 for none.</summary>
         public long Number { get; }
 
@@ -32,19 +34,22 @@ namespace Toaba
         {
             get
             {
-                if (Number != 0 && tables != null)
-                    return (T)(tables.Length == 1 ? tables[0].Get(Number) : Search());
-                if (Number != 0 && unregistered != null)
-                    throw unregistered.NotRegistered(typeof(T));
-                throw new ToabaException(ErrorCodes.NotFound, $"The reference to {typeof(T).Name} is empty.");
+                if (Number == 0)
+                    throw new ToabaException(ErrorCodes.NotFound, $"The reference to {typeof(T).Name} is empty.");
+                if (tables != null)
+                    return Find(tables);
+                var deploy = unregistered ?? GameData.Snapshot.Deploy;
+                return Find(deploy.Documents(typeof(T)) ?? throw deploy.NotRegistered(typeof(T)));
             }
         }
 
-        IGameDataDocument Search()
+        T Find(IGameDataDocuments[] found)
         {
-            foreach (var table in tables!)
+            if (found.Length == 1)
+                return (T)found[0].Get(Number);
+            foreach (var table in found)
                 if (table.Search(Number) is { } document)
-                    return document;
+                    return (T)document;
             throw new ToabaException(ErrorCodes.NotFound, $"The game data has no {typeof(T).Name} numbered {Number}.");
         }
     }

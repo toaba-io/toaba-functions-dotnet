@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+- Player data: `PlayerState.Add`, `All`, `Find`, `TryFind`, `Remove` and `Get` for a player's records, saved when the function returns.
+- Saving fails with 409 `record_limit_exceeded` over 16,384 bytes in a record, 1,000 records or 262,144 bytes in all.
+- Components are C# records: replace one with `with`.
+- Breaking: regenerate your game data code. Components are now records and compare by value; a component named like a record member (such as `Equals`) gets a trailing `_`.
+
 ## 0.2.0
 
 - Counters reset on the period set in the game data: `Counter.Value` is 0 once the value has lapsed.

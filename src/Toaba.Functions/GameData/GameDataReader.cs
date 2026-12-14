@@ -136,12 +136,26 @@ internal static class GameDataReader
         }
     }
 
-    // Reads a part's instances, keeping only each value.
-    sealed class PartReader(long template, GameDataPartFile part, GameDataDeploy deploy, Interning interning)
+    static readonly Interning RecordIds = new();
+    static readonly object True = true;
+    static readonly object False = false;
+
+    /// <summary>Reads a player's records, each an object of parameter ID to value; one reader serves one call.</summary>
+    public static PartReader RecordReader() => new(0, null, null, RecordIds);
+
+    // Reads a part's instances, or a player's records, keeping only each value.
+    internal sealed class PartReader(long template, GameDataPartFile? part, GameDataDeploy? deploy, Interning interning)
     {
         readonly List<Scratch> scratch = []; // one per nesting depth
 
-        string File => $"part {part.Part} of template {template} ({part.Sha256})";
+        string File => $"part {part!.Part} of template {template} ({part.Sha256})";
+
+        public GameDataRow Record(ReadOnlySpan<byte> json)
+        {
+            var reader = new Utf8JsonReader(json);
+            Expect(Next(ref reader), JsonTokenType.StartObject);
+            return Row(ref reader, null, null, 0);
+        }
 
         public void Read(ReadOnlySpan<byte> json, List<GameDataRow> rows)
         {
@@ -176,7 +190,7 @@ internal static class GameDataReader
                 throw GameDataManifest.Unreadable(File);
             }
             GameDataManifest.RequireFormat(format);
-            if (!instances || partTemplate != template || partNumber != part.Part)
+            if (!instances || partTemplate != template || partNumber != part!.Part)
                 throw GameDataManifest.Unreadable(File);
         }
 
@@ -201,7 +215,7 @@ internal static class GameDataReader
             long? number = null;
             while (Next(ref reader) == JsonTokenType.PropertyName)
             {
-                if (instance is null && reader.ValueTextEquals("id"u8))
+                if (instance is null && part is not null && reader.ValueTextEquals("id"u8))
                 {
                     number = Integer(ref Advance(ref reader));
                     continue;
@@ -210,8 +224,8 @@ internal static class GameDataReader
                 if (Value(ref Advance(ref reader), instance ?? row, path, id, depth) is { } value)
                     values.Add(id, value);
             }
-            if (instance is null && number is null)
-                throw GameDataManifest.Unreadable(File);
+            if (instance is null && part is not null && number is null)
+                throw Unreadable();
             values.Sort();
             row.Fill(number ?? 0, interning.Set(values.Ids, values.Count), values.Values[..values.Count]);
             return row;
@@ -225,8 +239,9 @@ internal static class GameDataReader
                 case JsonTokenType.String:
                     return reader.GetString();
                 case JsonTokenType.True:
+                    return True;
                 case JsonTokenType.False:
-                    return reader.GetBoolean();
+                    return False;
                 case JsonTokenType.Number:
                     // Beyond 64 bits it reads as a decimal.
                     return reader.TryGetInt64(out var integer) ? integer : (object)reader.GetDouble();
@@ -240,12 +255,12 @@ internal static class GameDataReader
                         items.Add(Value(ref reader, instance, parent, id, depth));
                     return items.ToArray();
                 default:
-                    throw GameDataManifest.Unreadable(File);
+                    throw Unreadable();
             }
         }
 
         long Integer(ref Utf8JsonReader reader) =>
-            reader.TokenType == JsonTokenType.Number && reader.TryGetInt64(out var number) ? number : throw GameDataManifest.Unreadable(File);
+            reader.TokenType == JsonTokenType.Number && reader.TryGetInt64(out var number) ? number : throw Unreadable();
 
         ref Utf8JsonReader Advance(ref Utf8JsonReader reader)
         {
@@ -253,13 +268,16 @@ internal static class GameDataReader
             return ref reader;
         }
 
-        JsonTokenType Next(ref Utf8JsonReader reader) => reader.Read() ? reader.TokenType : throw GameDataManifest.Unreadable(File);
+        JsonTokenType Next(ref Utf8JsonReader reader) => reader.Read() ? reader.TokenType : throw Unreadable();
 
         void Expect(JsonTokenType token, JsonTokenType expected)
         {
             if (token != expected)
-                throw GameDataManifest.Unreadable(File);
+                throw Unreadable();
         }
+
+        Exception Unreadable() =>
+            part is null ? new JsonException("A player's record isn't an object of parameter IDs to values.") : GameDataManifest.Unreadable(File);
     }
 
     // A row's values as they are read, before they are sorted by parameter ID.

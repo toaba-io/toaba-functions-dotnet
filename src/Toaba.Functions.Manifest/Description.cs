@@ -127,6 +127,8 @@ static class Description
             }
             if (GameData(type))
                 return Refused(where, $"{type.Name} is game data, which the game has already: pass its number or key");
+            if (Bases(type).Prepend(type).Any(base_ => base_.FullName == "Toaba.PlayerData"))
+                return Refused(where, $"{type.Name} is player data, which the game reads through its state: pass the record's Key");
             if (Unmodeled(type) is { } attribute)
                 return Refused(where, $"{Display(type)} uses [{attribute}], which a game's copy of it can't follow");
             if (type.IsEnum)
