@@ -27,6 +27,22 @@ public sealed class FunctionContext
     /// <summary>Where <see cref="Log"/> and the other log methods write; nowhere by default.</summary>
     public ILogger Logger { internal get; init; } = NullLogger.Instance;
 
+    /// <summary>
+    /// For tests: a call of <paramref name="function"/> by <paramref name="playerId"/>, who has <paramref name="attributes"/>,
+    /// none by default, with its log lines written to <paramref name="logger"/>.
+    /// </summary>
+    public static FunctionContext ForTest(
+        string playerId = "player_test", string function = "test", PlayerAttributes? attributes = null, ILogger? logger = null) => new()
+    {
+        AppId = "app_test",
+        OrgId = "org_test",
+        PlayerId = playerId,
+        Function = function,
+        RequestId = "request_test",
+        PlayerAttributes = attributes ?? PlayerAttributes.None,
+        Logger = logger ?? NullLogger.Instance,
+    };
+
     /// <summary>A line in the function's logs, with this call's request ID. Console output doesn't show there.</summary>
     public void Log(string message) => Write(LogLevel.Information, message);
 

@@ -7,7 +7,7 @@ public class GameDataSnapshotTests
     [Fact]
     public async Task Reads_a_deploy_into_the_generated_types()
     {
-        using var folder = Catalog.Deploy();
+        using var folder = Deploys.Deploy();
         var warnings = new List<string>();
         var snapshot = await folder.LoadAsync(warnings);
 
@@ -45,9 +45,9 @@ public class GameDataSnapshotTests
     public async Task Ownable_references_resolve_among_every_ownable_template()
     {
         using var folder = DeployFolder.Of("c1",
-            (4, ["""{"id": 10, "n1a2m3e4": "a", "r1e2w3d4": 21, "l1v2l3s4": []}"""]), (8, Catalog.Currencies), (9, Catalog.Shards));
+            (4, ["""{"id": 10, "n1a2m3e4": "a", "r1e2w3d4": 21, "l1v2l3s4": []}"""]), (8, Deploys.Currencies), (9, Deploys.Shards));
         using var other = DeployFolder.Of("c1",
-            (4, ["""{"id": 10, "n1a2m3e4": "a", "r1e2w3d4": 20, "l1v2l3s4": []}"""]), (8, Catalog.Currencies), (9, Catalog.Shards));
+            (4, ["""{"id": 10, "n1a2m3e4": "a", "r1e2w3d4": 20, "l1v2l3s4": []}"""]), (8, Deploys.Currencies), (9, Deploys.Shards));
 
         Assert.IsType<Shard>(Reads.In(await folder.LoadAsync(), () => GameData.Get<Settings>().Reward.Value));
         var gold = Assert.IsType<Currency>(Reads.In(await other.LoadAsync(), () => GameData.Get<Settings>().Reward.Value));
@@ -58,8 +58,8 @@ public class GameDataSnapshotTests
     [Fact]
     public async Task A_reference_resolves_in_the_snapshot_it_was_read_from()
     {
-        using var first = Catalog.Deploy();
-        using var second = Catalog.Second();
+        using var first = Deploys.Deploy();
+        using var second = Deploys.Second();
         var rival = Reads.In(await first.LoadAsync(), () => GameData.Get<Hero>(1).Rival);
 
         using (TestGameData.Use(await second.LoadAsync()))
@@ -72,7 +72,7 @@ public class GameDataSnapshotTests
     [Fact]
     public async Task Missing_instances_and_empty_references_are_not_found()
     {
-        using var folder = Catalog.Deploy(heroes: ["""{"id": 1, "k3x9ab2f": "knight", "w8e2r5ty": 9, "z9x8c7v6": {"b5n4m3q2": 1}}"""]);
+        using var folder = Deploys.Deploy(heroes: ["""{"id": 1, "k3x9ab2f": "knight", "w8e2r5ty": 9, "z9x8c7v6": {"b5n4m3q2": 1}}"""]);
         using var empty = DeployFolder.Of("c1");
         var snapshot = await folder.LoadAsync();
         var noSingleton = await empty.LoadAsync();
@@ -98,7 +98,7 @@ public class GameDataSnapshotTests
     [Fact]
     public async Task Data_that_differs_from_the_code_reads_empty_values_and_warns_once_per_parameter()
     {
-        using var folder = Catalog.Deploy(heroes:
+        using var folder = Deploys.Deploy(heroes:
         [
             """{"id": 1, "q2w3e4r5": "strong", "p0q7m1zt": "unknown", "z9x8c7v6": {}, "zzzzzzzz": 1}""",
             """{"id": 2, "q2w3e4r5": "weak", "z9x8c7v6": {}}""",
@@ -146,7 +146,7 @@ public class GameDataSnapshotTests
     public async Task Templates_the_code_doesnt_read_are_skipped()
     {
         using var folder = new DeployFolder();
-        folder.Deploy("c1", [(2, [folder.Part(2, 0, Catalog.Heroes[2])]), (99, [new string('0', 64)])]);
+        folder.Deploy("c1", [(2, [folder.Part(2, 0, Deploys.Heroes[2])]), (99, [new string('0', 64)])]);
 
         Assert.Equal("mage", Reads.In(await folder.LoadAsync(), () => GameData.Get<Hero>(2).Key));
     }
@@ -157,7 +157,7 @@ public class GameDataSnapshotTests
         using var otherFormat = new DeployFolder();
         otherFormat.Deploy("c1", [], format: 2);
         using var otherTemplate = new DeployFolder();
-        otherTemplate.Deploy("c1", [(2, [otherTemplate.Part(4, 0, Catalog.Settings)])]);
+        otherTemplate.Deploy("c1", [(2, [otherTemplate.Part(4, 0, Deploys.Settings)])]);
         using var broken = new DeployFolder();
         var brokenPart = broken.File("""{"format": 1, "template": 2, "part": 0, "instances": [{"id": """);
         broken.Deploy("c1", [(2, [brokenPart])]);
@@ -178,7 +178,7 @@ public class GameDataSnapshotTests
     [Fact]
     public async Task A_deploy_not_in_the_folder_isnt_loaded()
     {
-        using var folder = Catalog.Deploy();
+        using var folder = Deploys.Deploy();
 
         foreach (var manifest in new[] { new string('0', 64), "../files/" + folder.ManifestSha256 })
             Assert.Equal(

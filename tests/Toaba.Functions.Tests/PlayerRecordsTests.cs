@@ -186,7 +186,7 @@ public class PlayerRecordsTests
     [Fact]
     public async Task Every_parameter_type_is_written_and_read_back()
     {
-        using var folder = Catalog.Deploy();
+        using var folder = Deploys.Deploy();
         using var run = TestGameData.Use(await folder.LoadAsync());
         var first = new PlayerState(Start);
         var gear = new Gear { Unit = GameData.Get<Unit>(40), Rarity = Rarity.Rare, Stats = new Stats { Hp = 2 }, Levels = [3], Write_ = 4 };
@@ -261,7 +261,7 @@ public class PlayerRecordsTests
     [Fact]
     public async Task A_reference_is_set_from_a_document_typed_as_an_interface()
     {
-        using var folder = Catalog.Deploy();
+        using var folder = Deploys.Deploy();
         using var run = TestGameData.Use(await folder.LoadAsync());
         var reward = GameData.Get<Settings>().Reward.Value;
 

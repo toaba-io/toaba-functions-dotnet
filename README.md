@@ -21,15 +21,51 @@ public static class Greetings
 ```sh
 dotnet new classlib -n Functions
 dotnet add Functions package Toaba.Functions
-dotnet publish Functions -o publish
-toaba functions deploy ./publish
+toaba functions deploy Functions --channel main
 ```
 
-[`toaba functions deploy`](https://docs.toaba.io/docs/cli/commands#toaba-functions-deploy) uploads
-the folder and serves its functions on the `main` channel. Reading and changing a player's state
+[`toaba functions deploy`](https://docs.toaba.io/docs/cli/commands#toaba-functions-deploy) builds
+the project and serves its functions on the channel. Reading and changing a player's state
 with your generated game data is covered in
 [change a player's state](https://docs.toaba.io/docs/functions/change-player-state).
 [`samples/Hello`](samples/Hello) is a small functions project.
+
+## Test
+
+A unit test calls a function as a method. In the folder that holds the functions project and its
+test project:
+
+1. Generate the game data types into the functions project:
+
+   ```sh
+   toaba game-data generate --out Functions/GameData
+   ```
+
+2. Download the game data that channel `main` serves into the test project:
+
+   ```sh
+   toaba game-data download --out Functions.Tests/TestData
+   ```
+
+3. Copy it to the test's output, in `Functions.Tests.csproj`:
+
+   ```xml
+   <ItemGroup>
+     <None Include="TestData/**" CopyToOutputDirectory="PreserveNewest" />
+   </ItemGroup>
+   ```
+
+4. Load it in the test:
+
+   ```csharp
+   using var gameData = TestGameData.Use(await TestGameData.LoadAsync("TestData"));
+   var state = new PlayerState();
+   Summons.Summon("summer", state, FunctionContext.ForTest());
+   Assert.Single(state.All<OwnedUnit>());
+   ```
+
+To move to a newer deploy, run `toaba game-data generate` and `toaba game-data download` again,
+and commit `TestData` with the generated code.
 
 ## Versions
 

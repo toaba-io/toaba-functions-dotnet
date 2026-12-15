@@ -39,8 +39,8 @@ public class GameDataTests
     [Fact]
     public async Task Each_run_reads_its_own_snapshot_across_awaits()
     {
-        using var first = Catalog.Deploy();
-        using var second = Catalog.Second();
+        using var first = Deploys.Deploy();
+        using var second = Deploys.Second();
         var (one, two) = (await first.LoadAsync(), await second.LoadAsync());
         var release = new TaskCompletionSource();
 
@@ -60,8 +60,8 @@ public class GameDataTests
     [Fact]
     public async Task A_run_inside_another_gives_it_back_when_disposed()
     {
-        using var first = Catalog.Deploy();
-        using var second = Catalog.Second();
+        using var first = Deploys.Deploy();
+        using var second = Deploys.Second();
         var (one, two) = (await first.LoadAsync(), await second.LoadAsync());
 
         using (TestGameData.Use(one))
@@ -75,7 +75,7 @@ public class GameDataTests
     [Fact]
     public async Task RequireSameGameData_refuses_a_call_from_a_game_with_other_game_data()
     {
-        using var folder = Catalog.Deploy();
+        using var folder = Deploys.Deploy();
         using var run = TestGameData.Use(await folder.LoadAsync());
 
         foreach (var game in new[] { folder.ManifestSha256, folder.ManifestSha256.ToUpperInvariant(), null, "" })

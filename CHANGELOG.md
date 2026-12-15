@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- `TestGameData.LoadAsync(folder)` loads the game data `toaba game-data download` wrote.
+- `FunctionContext.ForTest` makes a context for a unit test.
+- Needs toaba CLI 0.4.0.
+
 ## 0.3.0
 
 - Player data: `PlayerState.Add`, `All`, `Find`, `TryFind`, `Remove` and `Get` for a player's records, saved when the function returns.

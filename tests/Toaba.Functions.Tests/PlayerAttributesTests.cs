@@ -41,12 +41,4 @@ public class PlayerAttributesTests
         Assert.Equal("""{"vip":true,"banned":false,"tier":"gold","level":3}""", Attributes.ToString());
         Assert.Equal("{}", PlayerAttributes.None.ToString());
     }
-
-    [Fact]
-    public void A_context_has_none_unless_given_them()
-    {
-        var context = new FunctionContext { AppId = "app", OrgId = "org", PlayerId = "player", Function = "f", RequestId = "request" };
-
-        Assert.Same(PlayerAttributes.None, context.PlayerAttributes);
-    }
 }

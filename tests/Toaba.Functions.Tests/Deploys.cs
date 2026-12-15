@@ -1,7 +1,7 @@
 namespace Toaba.Functions.Tests;
 
 // Instances of the templates in GameData.g.cs, as a deploy's parts hold them.
-static class Catalog
+static class Deploys
 {
     public static readonly string[] Heroes =
     [
