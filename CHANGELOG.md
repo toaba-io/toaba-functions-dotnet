@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0
+
+- Game data reads have the values that live campaigns change for the player.
+- `FunctionContext.LiveOpsVersion`: the version of those values the game has.
+- `FunctionContext.RequireSameGameData` also fails a call when the game has other live values.
+
 ## 0.4.0
 
 - `TestGameData.LoadAsync(folder)` loads the game data `toaba game-data download` wrote.

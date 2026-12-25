@@ -20,6 +20,10 @@ public sealed class FunctionContext
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? GameDataSha256 { get; init; }
 
+    /// <summary>The version of the live campaigns' values the game has, from X-Toaba-LiveOps; null when it sent none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? LiveOpsVersion { get; init; }
+
     /// <summary>The attributes the studio set on the player's account; empty when it set none.</summary>
     [JsonIgnore]
     public PlayerAttributes PlayerAttributes { get; init; } = PlayerAttributes.None;
@@ -55,12 +59,14 @@ public sealed class FunctionContext
 
     /// <summary>
     /// Fails the call with 409 <c>game_data_changed</c> when the game loaded other game data than this
-    /// run reads. Use it before a purchase.
+    /// run reads, or has other values of live campaigns. Use it before a purchase.
     /// </summary>
     public void RequireSameGameData()
     {
-        if (!string.IsNullOrEmpty(GameDataSha256)
-            && !string.Equals(GameDataSha256, GameData.Snapshot.ManifestSha256, StringComparison.OrdinalIgnoreCase))
+        var otherDeploy = !string.IsNullOrEmpty(GameDataSha256)
+            && !string.Equals(GameDataSha256, GameData.Snapshot.ManifestSha256, StringComparison.OrdinalIgnoreCase);
+        var otherValues = !string.IsNullOrEmpty(LiveOpsVersion) && GameData.Live is { } live && live.Version != LiveOpsVersion;
+        if (otherDeploy || otherValues)
             throw new FunctionException("game_data_changed", "The game and the function read different game data.", 409);
     }
 

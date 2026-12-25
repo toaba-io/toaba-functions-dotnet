@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Text.Json;
 
 namespace Toaba.Functions.Hosting;
 
@@ -20,6 +21,18 @@ public static class HostedGameData
     /// Makes <paramref name="snapshot"/> what code reads until disposed; when it is null and <paramref name="deploy"/>
     /// is named, that deploy couldn't be loaded.
     /// </summary>
-    public static IDisposable Use(GameDataSnapshot? snapshot, string? deploy) =>
-        snapshot is null && deploy is not null ? GameData.Unavailable(deploy) : GameData.Use(snapshot);
+    public static IDisposable Use(GameDataSnapshot? snapshot, string? deploy) => Use(snapshot, deploy, null);
+
+    /// <summary>The same, with what live campaigns change for the call.</summary>
+    public static IDisposable Use(GameDataSnapshot? snapshot, string? deploy, LiveGameData? live) =>
+        snapshot is null && deploy is not null ? GameData.Unavailable(deploy, live) : GameData.Use(snapshot, live);
+
+    /// <summary>
+    /// The values live campaigns give instances' parameters, applied to <paramref name="snapshot"/>, whose files must
+    /// still be in its folder. <paramref name="version"/> names the campaigns live for the player.
+    /// </summary>
+    public static Task<LiveGameData> ApplyAsync(
+        GameDataSnapshot? snapshot, string version, IEnumerable<(long Instance, string Parameter, JsonElement Value)> overrides,
+        CancellationToken cancellation) =>
+        snapshot is null ? Task.FromResult(new LiveGameData(version, [])) : snapshot.Overrides.ApplyAsync(version, overrides, cancellation);
 }

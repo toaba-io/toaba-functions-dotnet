@@ -176,7 +176,7 @@ internal sealed class PlayerRecords
         return held[(template, key)] = new Held(value, type, at);
     }
 
-    GameDataRow Row(ReadOnlyMemory<byte> data) => (reader ??= GameDataReader.RecordReader()).Record(data.Span);
+    GameDataRow Row(ReadOnlyMemory<byte> data) => (reader ??= GameDataReader.RecordReader()).ReadOne(data.Span);
 
     string NewKey()
     {

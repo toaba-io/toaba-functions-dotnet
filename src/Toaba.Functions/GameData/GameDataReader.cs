@@ -31,20 +31,28 @@ internal static class GameDataReader
 
         var deploy = new GameDataDeploy(schema, log);
         var interning = new Interning();
+        var parts = new ConcurrentDictionary<GameDataTable, GameDataPartRange[]>();
         await Parallel.ForEachAsync(
             manifest.Templates!.Where(template => deploy.Table(template.Id) is not null),
             cancellation,
             async (template, token) =>
             {
                 var rows = new List<GameDataRow>(template.Parts!.Sum(part => part.Count));
+                var ranges = new List<GameDataPartRange>();
                 foreach (var part in template.Parts!)
+                {
+                    var before = rows.Count;
                     new PartReader(template.Id, part, deploy, interning).Read(await ReadFileAsync(folder, part.Sha256!, token), rows);
+                    if (rows.Count > before)
+                        ranges.Add(new(part, rows.Skip(before).Min(row => row.Number), rows.Skip(before).Max(row => row.Number)));
+                }
                 if (!InOrder(rows))
                     rows.Sort((a, b) => a.Number.CompareTo(b.Number));
                 var table = deploy.Table(template.Id)!;
                 table.Start(rows.Count);
                 foreach (var row in rows)
                     table.Add(row);
+                parts[table] = [.. ranges];
             });
 
         var definitionsSha256 = manifest.Definitions!.Sha256!;
@@ -60,10 +68,10 @@ internal static class GameDataReader
                 if (reset is null)
                     log?.Invoke($"Game data counter {counter.Number} resets by {counter.Reset.GetRawText()}, which this version of Toaba.Functions can't read: setting it fails.");
             }
-        return deploy.Snapshot(manifestSha256, manifest.Change!, definitionsSha256, resets);
+        return deploy.Snapshot(manifestSha256, manifest.Change!, definitionsSha256, resets, new GameDataOverrides(folder, deploy, parts));
     }
 
-    static async Task<byte[]> ReadFileAsync(string folder, string sha256, CancellationToken cancellation)
+    public static async Task<byte[]> ReadFileAsync(string folder, string sha256, CancellationToken cancellation)
     {
         try
         {
@@ -150,7 +158,8 @@ internal static class GameDataReader
 
         string File => $"part {part!.Part} of template {template} ({part.Sha256})";
 
-        public GameDataRow Record(ReadOnlySpan<byte> json)
+        /// <summary>One instance, or a player's record.</summary>
+        public GameDataRow ReadOne(ReadOnlySpan<byte> json)
         {
             var reader = new Utf8JsonReader(json);
             Expect(Next(ref reader), JsonTokenType.StartObject);

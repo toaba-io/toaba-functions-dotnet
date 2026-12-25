@@ -422,7 +422,7 @@ public class PlayerRecordsTests
         return Encoding.UTF8.GetString(buffer.WrittenSpan);
     }
 
-    static GameDataRow Read(string json) => GameDataReader.RecordReader().Record(Encoding.UTF8.GetBytes(json));
+    static GameDataRow Read(string json) => GameDataReader.RecordReader().ReadOne(Encoding.UTF8.GetBytes(json));
 
     static string Filler(int bytes) => $$"""{"x":"{{new string('a', bytes - 8)}}"}""";
 

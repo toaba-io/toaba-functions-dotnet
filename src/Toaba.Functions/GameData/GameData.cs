@@ -13,10 +13,10 @@ public static class GameData
     static readonly AsyncLocal<Run?> run = new();
 
     /// <summary>Makes <paramref name="snapshot"/>, or none for an app without published game data, what code reads until disposal.</summary>
-    internal static IDisposable Use(GameDataSnapshot? snapshot) => Use(new Run(snapshot, null));
+    internal static IDisposable Use(GameDataSnapshot? snapshot, LiveGameData? live = null) => Use(new Run(snapshot, null, live));
 
     /// <summary>Makes the deploy <paramref name="manifestSha256"/>, which couldn't be loaded, what code reads until disposal.</summary>
-    internal static IDisposable Unavailable(string manifestSha256) => Use(new Run(null, manifestSha256));
+    internal static IDisposable Unavailable(string manifestSha256, LiveGameData? live = null) => Use(new Run(null, manifestSha256, live));
 
     static IDisposable Use(Run current)
     {
@@ -48,6 +48,9 @@ public static class GameData
     /// <summary>The run's reset for a counter, null without game data or one; throws when it can't be loaded or read.</summary>
     internal static CounterReset? Reset(long counter) => run.Value is { } current ? Of(current)?.Reset(counter) : null;
 
+    /// <summary>What live campaigns change in the run, or null outside one or when unknown.</summary>
+    internal static LiveGameData? Live => run.Value?.Live;
+
     /// <summary>The run's snapshot.</summary>
     internal static GameDataSnapshot Snapshot => Current
         ?? throw new ToabaException(ErrorCodes.GameDataNotLoaded, "The app has no published game data.");
@@ -63,8 +66,8 @@ public static class GameData
         { Snapshot: var snapshot } => snapshot,
     };
 
-    // A run's game data: a snapshot, none, or a deploy that couldn't be loaded.
-    sealed record Run(GameDataSnapshot? Snapshot, string? Unavailable);
+    // A run's game data: a snapshot, none, or a deploy that couldn't be loaded, and what live campaigns change in it.
+    sealed record Run(GameDataSnapshot? Snapshot, string? Unavailable, LiveGameData? Live);
 
     sealed class Restore(Run? previous) : IDisposable
     {

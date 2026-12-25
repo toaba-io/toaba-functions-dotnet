@@ -34,6 +34,9 @@ namespace Toaba
         /// <summary>The table a template's instances are read into, or null when no registered type reads it.</summary>
         public GameDataTable? Table(long template) => byTemplate.TryGetValue(template, out var table) ? table : null;
 
+        /// <summary>The table with an instance, or null.</summary>
+        public GameDataTable? TableWith(long number) => byTemplate.Values.FirstOrDefault(table => table.Has(number));
+
         /// <summary>The table of a registered type.</summary>
         /// <exception cref="InvalidOperationException">When no registered type is <paramref name="type"/>.</exception>
         public GameDataTable Registered(Type type) => byType.TryGetValue(type, out var table) ? table : throw NotRegistered(type);
@@ -51,8 +54,8 @@ namespace Toaba
                       "a type registered later is read from the next deploy read."));
 
         /// <summary>The deploy's typed objects, once read.</summary>
-        public GameDataSnapshot Snapshot(string manifestSha256, string change, string definitionsSha256, Dictionary<long, CounterReset?> resets) =>
-            new GameDataSnapshot(manifestSha256, change, definitionsSha256, this, resets);
+        public GameDataSnapshot Snapshot(string manifestSha256, string change, string definitionsSha256, Dictionary<long, CounterReset?> resets, GameDataOverrides overrides) =>
+            new GameDataSnapshot(manifestSha256, change, definitionsSha256, this, resets, overrides);
 
         /// <param name="path">The component's parameter IDs from the instance, joined by ".", or null.</param>
         /// <param name="expected">What the read expected, such as "a 32-bit integer".</param>
