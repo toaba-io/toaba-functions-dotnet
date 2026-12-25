@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1
+
+- Campaigns that change many instances take less time and memory to apply.
+
 ## 0.5.0
 
 - Game data reads have the values that live campaigns change for the player.

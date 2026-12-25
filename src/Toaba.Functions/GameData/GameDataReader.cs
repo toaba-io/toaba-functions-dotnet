@@ -18,7 +18,7 @@ internal static class GameDataReader
         GameDataManifest manifest;
         try
         {
-            manifest = JsonSerializer.Deserialize<GameDataManifest>(await ReadFileAsync(folder, manifestSha256, cancellation), GameDataManifest.Json)
+            manifest = JsonSerializer.Deserialize<GameDataManifest>(await ReadFileAsync(folder, manifestSha256, .., cancellation), GameDataManifest.Json)
                 ?? throw GameDataManifest.Unreadable($"manifest {manifestSha256}");
         }
         catch (JsonException)
@@ -31,28 +31,23 @@ internal static class GameDataReader
 
         var deploy = new GameDataDeploy(schema, log);
         var interning = new Interning();
-        var parts = new ConcurrentDictionary<GameDataTable, GameDataPartRange[]>();
+        var places = new ConcurrentDictionary<GameDataTable, Dictionary<long, GameDataPlace>>();
         await Parallel.ForEachAsync(
             manifest.Templates!.Where(template => deploy.Table(template.Id) is not null),
             cancellation,
             async (template, token) =>
             {
                 var rows = new List<GameDataRow>(template.Parts!.Sum(part => part.Count));
-                var ranges = new List<GameDataPartRange>();
+                var inParts = new Dictionary<long, GameDataPlace>(rows.Capacity);
                 foreach (var part in template.Parts!)
-                {
-                    var before = rows.Count;
-                    new PartReader(template.Id, part, deploy, interning).Read(await ReadFileAsync(folder, part.Sha256!, token), rows);
-                    if (rows.Count > before)
-                        ranges.Add(new(part, rows.Skip(before).Min(row => row.Number), rows.Skip(before).Max(row => row.Number)));
-                }
+                    new PartReader(template.Id, part, deploy, interning).Read(await ReadFileAsync(folder, part.Sha256!, .., token), rows, inParts);
                 if (!InOrder(rows))
                     rows.Sort((a, b) => a.Number.CompareTo(b.Number));
                 var table = deploy.Table(template.Id)!;
                 table.Start(rows.Count);
                 foreach (var row in rows)
                     table.Add(row);
-                parts[table] = [.. ranges];
+                places[table] = inParts;
             });
 
         var definitionsSha256 = manifest.Definitions!.Sha256!;
@@ -68,15 +63,22 @@ internal static class GameDataReader
                 if (reset is null)
                     log?.Invoke($"Game data counter {counter.Number} resets by {counter.Reset.GetRawText()}, which this version of Toaba.Functions can't read: setting it fails.");
             }
-        return deploy.Snapshot(manifestSha256, manifest.Change!, definitionsSha256, resets, new GameDataOverrides(folder, deploy, parts));
+        return deploy.Snapshot(manifestSha256, manifest.Change!, definitionsSha256, resets, new GameDataOverrides(folder, deploy, places));
     }
 
-    public static async Task<byte[]> ReadFileAsync(string folder, string sha256, CancellationToken cancellation)
+    public static async Task<byte[]> ReadFileAsync(string folder, string sha256, Range range, CancellationToken cancellation)
     {
         try
         {
             if (StoredFile.IsSha256(sha256))
-                return await File.ReadAllBytesAsync(Path.Combine(folder, "files", sha256), cancellation);
+            {
+                await using var file = File.OpenRead(Path.Combine(folder, "files", sha256));
+                var (start, length) = range.GetOffsetAndLength(checked((int)file.Length));
+                var bytes = new byte[length];
+                file.Position = start;
+                await file.ReadExactlyAsync(bytes, cancellation);
+                return bytes;
+            }
         }
         catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
         {
@@ -166,7 +168,7 @@ internal static class GameDataReader
             return Row(ref reader, null, null, 0);
         }
 
-        public void Read(ReadOnlySpan<byte> json, List<GameDataRow> rows)
+        public void Read(ReadOnlySpan<byte> json, List<GameDataRow> rows, Dictionary<long, GameDataPlace> places)
         {
             var reader = new Utf8JsonReader(json);
             long? format = null, partTemplate = null, partNumber = null;
@@ -184,7 +186,7 @@ internal static class GameDataReader
                         partNumber = Integer(ref Advance(ref reader));
                     else if (reader.ValueTextEquals("instances"u8))
                     {
-                        Instances(ref Advance(ref reader), rows);
+                        Instances(ref Advance(ref reader), rows, places);
                         instances = true;
                     }
                     else
@@ -203,13 +205,16 @@ internal static class GameDataReader
                 throw GameDataManifest.Unreadable(File);
         }
 
-        void Instances(ref Utf8JsonReader reader, List<GameDataRow> rows)
+        void Instances(ref Utf8JsonReader reader, List<GameDataRow> rows, Dictionary<long, GameDataPlace> places)
         {
             Expect(reader.TokenType, JsonTokenType.StartArray);
             while (Next(ref reader) != JsonTokenType.EndArray)
             {
                 Expect(reader.TokenType, JsonTokenType.StartObject);
-                rows.Add(Row(ref reader, null, null, 0));
+                var start = (int)reader.TokenStartIndex;
+                var row = Row(ref reader, null, null, 0);
+                rows.Add(row);
+                places[row.Number] = new(part!, start..(int)reader.BytesConsumed);
             }
         }
 

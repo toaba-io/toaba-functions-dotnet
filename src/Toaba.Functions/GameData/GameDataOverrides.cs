@@ -1,14 +1,15 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace Toaba;
 
-// A part of a table's template, and the lowest and highest numbers of its instances.
-internal sealed record GameDataPartRange(GameDataPartFile File, long First, long Last);
+// Where an instance's JSON is: a part's file, and its bytes there.
+internal readonly record struct GameDataPlace(GameDataPartFile Part, Range Bytes);
 
 // Reads a deploy's instances again with some parameters' values replaced, each once per set of values.
 internal sealed class GameDataOverrides(
-    string folder, GameDataDeploy deploy, IReadOnlyDictionary<GameDataTable, GameDataPartRange[]> parts)
+    string folder, GameDataDeploy deploy, IReadOnlyDictionary<GameDataTable, Dictionary<long, GameDataPlace>> places)
 {
     readonly ConcurrentDictionary<string, Lazy<Task<object>>> instances = new(StringComparer.Ordinal);
 
@@ -49,31 +50,16 @@ internal sealed class GameDataOverrides(
 
     async Task<object> ReadAsync(GameDataTable table, long number, SortedDictionary<string, string> values)
     {
-        foreach (var part in parts[table].Where(part => part.First <= number && number <= part.Last))
-        {
-            using var file = JsonDocument.Parse(await GameDataReader.ReadFileAsync(folder, part.File.Sha256!, CancellationToken.None));
-            foreach (var instance in file.RootElement.GetProperty("instances").EnumerateArray())
-                if (instance.GetProperty("id").GetInt64() == number)
-                    return table.Read(new GameDataReader.PartReader(table.Type.Template, part.File, deploy, new()).ReadOne(With(instance, values)));
-        }
-        throw new InvalidOperationException($"No part of template {table.Type.Label} has instance {number}.");
+        var (part, range) = places[table][number];
+        var instance = await GameDataReader.ReadFileAsync(folder, part.Sha256!, range, CancellationToken.None);
+        return table.Read(new GameDataReader.PartReader(table.Type.Template, part, deploy, new()).ReadOne(With(instance, values)));
     }
 
-    static ReadOnlySpan<byte> With(JsonElement instance, SortedDictionary<string, string> values)
+    static byte[] With(byte[] instance, SortedDictionary<string, string> values)
     {
-        using var json = new MemoryStream();
-        using (var writer = new Utf8JsonWriter(json))
-        {
-            writer.WriteStartObject();
-            foreach (var property in instance.EnumerateObject().Where(property => !values.ContainsKey(property.Name)))
-                property.WriteTo(writer);
-            foreach (var (parameter, value) in values)
-            {
-                writer.WritePropertyName(parameter);
-                writer.WriteRawValue(value);
-            }
-            writer.WriteEndObject();
-        }
-        return json.ToArray();
+        var changed = JsonNode.Parse(instance)!;
+        foreach (var (parameter, value) in values)
+            changed[parameter] = JsonNode.Parse(value);
+        return JsonSerializer.SerializeToUtf8Bytes(changed);
     }
 }
