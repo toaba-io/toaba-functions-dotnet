@@ -28,11 +28,19 @@ public static class HostedGameData
         snapshot is null && deploy is not null ? GameData.Unavailable(deploy, live) : GameData.Use(snapshot, live);
 
     /// <summary>
-    /// The values live campaigns give instances' parameters, applied to <paramref name="snapshot"/>, whose files must
-    /// still be in its folder. <paramref name="version"/> names the campaigns live for the player.
+    /// What campaigns change for the player, applied to <paramref name="snapshot"/>, whose files must still be in its
+    /// folder: the instances they made <paramref name="live"/>, those that ended and are still
+    /// <paramref name="claimable"/>, each list in number order, and the values they give parameters.
+    /// <paramref name="version"/> names the campaigns live for the player.
     /// </summary>
     public static Task<LiveGameData> ApplyAsync(
-        GameDataSnapshot? snapshot, string version, IEnumerable<(long Instance, string Parameter, JsonElement Value)> overrides,
-        CancellationToken cancellation) =>
-        snapshot is null ? Task.FromResult(new LiveGameData(version, [])) : snapshot.Overrides.ApplyAsync(version, overrides, cancellation);
+        GameDataSnapshot? snapshot, string version, IEnumerable<GivenInstance> live, IEnumerable<GivenInstance> claimable,
+        IEnumerable<(long Instance, string Parameter, JsonElement Value)> overrides, CancellationToken cancellation) =>
+        snapshot is null
+            ? Task.FromResult(new LiveGameData(version, []))
+            : snapshot.Overrides.ApplyAsync(version, live, claimable, overrides, cancellation);
 }
+
+/// <summary>An instance that is only in campaigns, the key that opens it, and until when the player has it.</summary>
+[EditorBrowsable(EditorBrowsableState.Never)]
+public readonly record struct GivenInstance(long Instance, string Key, DateTimeOffset? EndTime);

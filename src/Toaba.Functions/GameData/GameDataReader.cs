@@ -63,7 +63,7 @@ internal static class GameDataReader
                 if (reset is null)
                     log?.Invoke($"Game data counter {counter.Number} resets by {counter.Reset.GetRawText()}, which this version of Toaba.Functions can't read: setting it fails.");
             }
-        return deploy.Snapshot(manifestSha256, manifest.Change!, definitionsSha256, resets, new GameDataOverrides(folder, deploy, places));
+        return deploy.Snapshot(manifestSha256, manifest.Change!, definitionsSha256, resets, new GameDataOverrides(folder, deploy, places, new SealedInstances(folder, manifest.Sealed)));
     }
 
     public static async Task<byte[]> ReadFileAsync(string folder, string sha256, Range range, CancellationToken cancellation)

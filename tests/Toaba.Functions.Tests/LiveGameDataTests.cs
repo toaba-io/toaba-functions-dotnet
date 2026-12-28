@@ -137,6 +137,6 @@ public class LiveGameDataTests
 
     static Task<LiveGameData> Apply(GameDataSnapshot snapshot, params (long Instance, string Parameter, string Json)[] values) =>
         HostedGameData.ApplyAsync(
-            snapshot, "v1", values.Select(value => (value.Instance, value.Parameter, JsonElement.Parse(value.Json))),
+            snapshot, "v1", [], [], values.Select(value => (value.Instance, value.Parameter, JsonElement.Parse(value.Json))),
             TestContext.Current.CancellationToken);
 }

@@ -28,11 +28,14 @@ internal sealed class GameDataManifest
     public string? Change { get; set; }
     public GameDataTemplate[]? Templates { get; set; }
     public StoredFile? Definitions { get; set; }
+    public GameDataPartFile[] Sealed { get; set; } = [];
     public GameDataCounter?[]? Counters { get; set; }
 
     public bool IsValid() =>
         Change is not null && (Definitions?.IsValid() ?? false) && Templates is not null
-        && Templates.All(template => template?.Parts is not null && template.Parts.All(part => part?.IsValid() ?? false));
+        && Templates.All(template => template?.Parts is not null && AreValid(template.Parts)) && AreValid(Sealed);
+
+    static bool AreValid(GameDataPartFile?[] parts) => parts.All(part => part?.IsValid() ?? false);
 
     /// <summary>Refuses the files of a format this runtime can't read.</summary>
     public static void RequireFormat(long? format)
@@ -58,6 +61,11 @@ internal sealed class GameDataPartFile : StoredFile
     public int Part { get; set; }
     public int Count { get; set; }
 }
+
+// A part's instances that are only in campaigns, each encrypted with its own key.
+internal sealed record GameDataSealedPart(int? Format, GameDataSealedInstance[] Instances);
+
+internal sealed record GameDataSealedInstance(long Id, byte[] Sealed);
 
 internal sealed class GameDataCounter
 {

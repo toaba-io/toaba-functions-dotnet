@@ -75,7 +75,7 @@ public class PackageTests(PackedSample sample) : IClassFixture<PackedSample>
     [Fact]
     public void Publishing_writes_the_functions_manifest()
     {
-        Assert.Equal("{\"format\":1,\"level\":3,\"functions\":[\"give\",\"hello\",\"levels/{level}/score\",\"tags\",\"webhook\"]}\n",
+        Assert.Equal("{\"format\":1,\"level\":4,\"functions\":[\"give\",\"hello\",\"levels/{level}/score\",\"tags\",\"webhook\"]}\n",
             File.ReadAllText(Path.Combine(sample.Published, "functions.json")));
     }
 

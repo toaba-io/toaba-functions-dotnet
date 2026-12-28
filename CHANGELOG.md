@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0
+
+- Campaigns can make instances live: `GameData` has them while they're live for the player.
+- `LiveOps.Live<T>()`: the live instances and when each ends.
+- `LiveOps.Claimable<T>()`: the instances that ended and can still be claimed.
+- `LiveOps.RequireLive(instance)`: fails a call with 409 `not_live` when the instance isn't live.
+
 ## 0.5.1
 
 - Campaigns that change many instances take less time and memory to apply.
