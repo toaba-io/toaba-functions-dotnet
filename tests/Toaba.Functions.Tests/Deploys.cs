@@ -15,7 +15,7 @@ static class Deploys
     ];
 
     public static readonly string[] Settings =
-        ["""{"id": 10, "n1a2m3e4": "Heroes", "r1e2w3d4": 21, "l1v2l3s4": [1, 2, 3], "b5o6n7u8": [{"b5n4m3q2": 1}]}"""];
+        ["""{"id": 10, "n1a2m3e4": "Heroes", "r1e2w3d4": [{"collectible": 21, "quantity": 3}, {"collectible": 20, "quantity": 100}], "l1v2l3s4": [1, 2, 3], "b5o6n7u8": [{"b5n4m3q2": 1}]}"""];
 
     public static readonly string[] Currencies = ["""{"id": 20, "i1c2o3n4": "gold.png"}"""];
 
@@ -25,10 +25,19 @@ static class Deploys
 
     public static readonly string[] Units = ["""{"id": 40}""", """{"id": 41}"""];
 
+    public static readonly string[] Packs =
+    [
+        """
+        {"id": 50, "k1e2y3g4": "gems", "price": {"type": "collectibles", "collectibles": [{"collectible": 21, "quantity": 2}]},
+         "gives": [{"collectible": 20, "quantity": 500}], "limit": {"count": 1, "per": "day"}}
+        """,
+        """{"id": 51, "k1e2y3g4": "gift", "price": {"type": "free"}, "gives": [{"collectible": 20, "quantity": 5}]}""",
+    ];
+
     // A later deploy, where hero 2 is a wizard.
     public static DeployFolder Second() =>
         Deploy("c2", [Heroes[1], """{"id": 2, "k3x9ab2f": "wizard", "z9x8c7v6": {"b5n4m3q2": 50}}"""]);
 
     public static DeployFolder Deploy(string change = "c1", string[]? heroes = null) =>
-        DeployFolder.Of(change, (2, heroes ?? Heroes), (3, Units), (4, Settings), (7, Markers), (8, Currencies), (9, Shards));
+        DeployFolder.Of(change, (2, heroes ?? Heroes), (3, Units), (4, Settings), (7, Markers), (8, Currencies), (9, Shards), (10, Packs));
 }

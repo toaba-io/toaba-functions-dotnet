@@ -7,7 +7,7 @@ using System.Text.Json;
 
 namespace Toaba
 {
-    /// <summary>Writes a record's values by parameter ID for generated code, leaving out nulls; the overloads without an ID write a list's elements.</summary>
+    /// <summary>Writes a record's values by parameter ID for generated code, leaving out nulls and empty collectibles; the overloads without an ID write a list's elements.</summary>
     public sealed class RecordWriter
     {
         static readonly SearchValues<char> Escaped = SearchValues.Create("\"\\\0\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f");
@@ -61,6 +61,12 @@ namespace Toaba
         {
             if (Named(id, value.Number != 0))
                 Reference(value);
+        }
+
+        public void Collectibles(string id, Collectibles value)
+        {
+            if (Named(id, value.Count > 0))
+                Collectibles(value);
         }
 
         public void Component<T>(string id, T? value, Action<T, RecordWriter> write) where T : GameDataComponent
@@ -170,6 +176,22 @@ namespace Toaba
         public void Duration(TimeSpan value) => json.WriteNumberValue(value.Ticks / TimeSpan.TicksPerSecond);
 
         public void Reference<T>(Ref<T> value) where T : class, IGameDataDocument => json.WriteNumberValue(value.Number);
+
+        /// <summary>Each collectible's number and quantity.</summary>
+        public void Collectibles(Collectibles value)
+        {
+            json.WriteStartArray();
+            foreach (var held in value)
+            {
+                if (held.Quantity > int.MaxValue)
+                    throw Unwritable($"a quantity over {int.MaxValue}");
+                json.WriteStartObject();
+                json.WriteNumber("collectible", held.Number);
+                json.WriteNumber("quantity", held.Quantity);
+                json.WriteEndObject();
+            }
+            json.WriteEndArray();
+        }
 
         public void Component<T>(T? value, Action<T, RecordWriter> write) where T : GameDataComponent
         {

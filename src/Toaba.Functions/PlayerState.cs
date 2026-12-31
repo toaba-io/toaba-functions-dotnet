@@ -3,7 +3,7 @@ using StoredRecord = (long Template, string Key, System.ReadOnlyMemory<byte> Dat
 
 namespace Toaba.Functions;
 
-/// <summary>The player's items, counters and records as the call started. What the function changes is kept when it returns.</summary>
+/// <summary>The player's collectibles, counters and records as the call started. What the function changes is kept when it returns.</summary>
 public sealed class PlayerState
 {
     readonly Dictionary<long, long> quantities;
@@ -15,7 +15,7 @@ public sealed class PlayerState
     readonly TimeSpan utcOffset;
     PlayerRecords? records;
 
-    /// <summary>For tests: a player who owns nothing, at the current time. Fill it with <see cref="Add(IOwnable, long)"/>.</summary>
+    /// <summary>For tests: a player who owns nothing, at the current time. Fill it with <see cref="Add(ICollectible, long)"/>.</summary>
     public PlayerState() : this(DateTimeOffset.UtcNow, 0, [], [], []) { }
 
     /// <summary>
@@ -24,14 +24,14 @@ public sealed class PlayerState
     /// </summary>
     public PlayerState(DateTimeOffset startTime, int utcOffsetMinutes = 0) : this(startTime, utcOffsetMinutes, [], [], []) { }
 
-    internal PlayerState(DateTimeOffset startTime, int utcOffsetMinutes, (long Item, long Quantity)[] items,
+    internal PlayerState(DateTimeOffset startTime, int utcOffsetMinutes, (long Collectible, long Quantity)[] collectibles,
         (PlayerCounter Counter, long Value, DateTimeOffset? UpdateTime, DateTimeOffset? ExpireTime)[] counters, StoredRecord[] records)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(utcOffsetMinutes, -720);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(utcOffsetMinutes, 840);
         StartTime = startTime;
         utcOffset = TimeSpan.FromMinutes(utcOffsetMinutes);
-        quantities = items.ToDictionary(item => item.Item, item => item.Quantity);
+        quantities = collectibles.ToDictionary(owned => owned.Collectible, owned => owned.Quantity);
         stored = counters;
         positions = new(counters.Length);
         for (var i = 0; i < counters.Length; i++)
@@ -42,25 +42,45 @@ public sealed class PlayerState
     /// <summary>When the call started, the update time of the counters it sets. Use it as the current time, so a second run of the same call decides the same.</summary>
     public DateTimeOffset StartTime { get; }
 
-    /// <summary>How many of the item the player has, 0 when none.</summary>
-    public long Quantity(IOwnable item) => quantities.GetValueOrDefault(item.Number);
+    /// <summary>How many of the collectible the player has, 0 when none.</summary>
+    public long Quantity(ICollectible collectible) => quantities.GetValueOrDefault(collectible.Number);
 
-    /// <summary>Gives the player a quantity of the item, at least 1.</summary>
-    public void Add(IOwnable item, long quantity)
+    /// <summary>Gives the player a quantity of the collectible, at least 1.</summary>
+    public void Add(ICollectible collectible, long quantity)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(quantity, 1);
-        Change(item.Number, quantity);
+        Change(collectible.Number, quantity);
     }
 
-    /// <summary>Takes a quantity of the item, at least 1; the call fails with 409 <c>insufficient_quantity</c> when the player has less.</summary>
-    public void Remove(IOwnable item, long quantity)
+    /// <summary>Gives the player all of the collectibles.</summary>
+    public void Add(Collectibles collectibles)
+    {
+        foreach (var given in collectibles)
+            Change(given.Number, given.Quantity);
+    }
+
+    /// <summary>Takes a quantity of the collectible, at least 1; the call fails with 409 <c>insufficient_quantity</c> when the player has less.</summary>
+    public void Remove(ICollectible collectible, long quantity)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(quantity, 1);
-        var owned = Quantity(item);
-        if (owned < quantity)
-            throw new FunctionException("insufficient_quantity", $"Needed {quantity} of item {item.Number}; the player has {owned}.", 409);
-        Change(item.Number, -quantity);
+        Remove(new Collectibles((collectible, quantity)));
     }
+
+    /// <summary>Takes all of the collectibles, or none when the player has less of one: the call fails with 409 <c>insufficient_quantity</c>.</summary>
+    public void Remove(Collectibles collectibles)
+    {
+        foreach (var taken in collectibles)
+        {
+            var owned = quantities.GetValueOrDefault(taken.Number);
+            if (owned < taken.Quantity)
+                throw new FunctionException("insufficient_quantity", $"Needed {taken.Quantity} of collectible {taken.Number}; the player has {owned}.", 409);
+        }
+        foreach (var taken in collectibles)
+            Change(taken.Number, -taken.Quantity);
+    }
+
+    /// <summary>How many of the offer the player has ever bought.</summary>
+    public long Bought(IOffer offer) => Counter(GameDataSchema.Bought(offer)).Value;
 
     /// <summary>The player's counter, 0 and without an update time when never set.</summary>
     public Counter Counter(PlayerCounter counter)
@@ -106,11 +126,11 @@ public sealed class PlayerState
                 else
                     kept.Add(entry);
             }
-        return new(startTime, (int)utcOffset.TotalMinutes, [.. quantities.Select(item => (item.Key, item.Value))], [.. kept],
+        return new(startTime, (int)utcOffset.TotalMinutes, [.. quantities.Select(owned => (owned.Key, owned.Value))], [.. kept],
             Records.After(StartTime));
     }
 
-    internal IEnumerable<(long Item, long Delta)> ItemChanges =>
+    internal IEnumerable<(long Collectible, long Delta)> CollectibleChanges =>
         deltas.Where(delta => delta.Value != 0).Select(delta => (delta.Key, delta.Value));
 
     internal IEnumerable<(PlayerCounter Counter, long Value)> CounterChanges =>
@@ -120,9 +140,9 @@ public sealed class PlayerState
 
     PlayerRecords Records => records ??= new(storedRecords);
 
-    void Change(long item, long delta)
+    void Change(long collectible, long delta)
     {
-        quantities[item] = checked(quantities.GetValueOrDefault(item) + delta);
-        deltas[item] = checked(deltas.GetValueOrDefault(item) + delta);
+        quantities[collectible] = checked(quantities.GetValueOrDefault(collectible) + delta);
+        deltas[collectible] = checked(deltas.GetValueOrDefault(collectible) + delta);
     }
 }

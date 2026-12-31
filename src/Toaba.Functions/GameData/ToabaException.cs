@@ -40,6 +40,9 @@ namespace Toaba
         /// <summary>A counter's reset is newer than this version reads, with status 500: deploy the functions again.</summary>
         public const string CounterResetUnsupported = "counter_reset_unsupported";
 
+        /// <summary>An offer's price is newer than this version reads, with status 500: update the package and deploy the functions again.</summary>
+        public const string PriceUnsupported = "price_unsupported";
+
         /// <summary>A player's records would go over a limit of size or count, with status 409.</summary>
         public const string RecordLimitExceeded = "record_limit_exceeded";
 

@@ -42,17 +42,94 @@ public class GameDataSnapshotTests
     }
 
     [Fact]
-    public async Task Ownable_references_resolve_among_every_ownable_template()
+    public async Task Collectibles_resolve_among_every_collectible_template()
     {
-        using var folder = DeployFolder.Of("c1",
-            (4, ["""{"id": 10, "n1a2m3e4": "a", "r1e2w3d4": 21, "l1v2l3s4": []}"""]), (8, Deploys.Currencies), (9, Deploys.Shards));
-        using var other = DeployFolder.Of("c1",
-            (4, ["""{"id": 10, "n1a2m3e4": "a", "r1e2w3d4": 20, "l1v2l3s4": []}"""]), (8, Deploys.Currencies), (9, Deploys.Shards));
+        using var folder = Deploys.Deploy();
+        using var run = TestGameData.Use(await folder.LoadAsync());
 
-        Assert.IsType<Shard>(Reads.In(await folder.LoadAsync(), () => GameData.Get<Settings>().Reward.Value));
-        var gold = Assert.IsType<Currency>(Reads.In(await other.LoadAsync(), () => GameData.Get<Settings>().Reward.Value));
+        var reward = GameData.Get<Settings>().Reward;
+
+        Assert.Equal(new Collectibles((GameData.Get<Shard>(21), 3), (GameData.Get<Currency>(20), 100)), reward);
+        Assert.Same(GameData.Get<Shard>(21), reward[0].Collectible);
+        var gold = Assert.IsType<Currency>(reward[1].Collectible);
         Assert.Equal(new PlayerCounter(11, 20), gold.BoughtToday);
         Assert.NotEqual(new PlayerCounter(11, 0), gold.BoughtToday);
+    }
+
+    [Fact]
+    public async Task Collectibles_resolve_in_the_snapshot_they_were_read_from()
+    {
+        using var first = Deploys.Deploy();
+        using var second = DeployFolder.Of("c2", (8, ["""{"id": 20, "i1c2o3n4": "silver.png"}"""]));
+        var (one, two) = (await first.LoadAsync(), await second.LoadAsync());
+        var gives = Reads.In(one, () => GameData.Find<GemPack>("gems").Gives);
+
+        using (TestGameData.Use(two))
+        {
+            Assert.Equal("gold.png", ((Currency)gives[0].Collectible).Icon);
+            Assert.Equal("silver.png", GameData.Get<Currency>(20).Icon);
+        }
+    }
+
+    [Fact]
+    public async Task An_offer_has_its_price_contents_and_limit()
+    {
+        using var folder = Deploys.Deploy();
+        var warnings = new List<string>();
+        using var run = TestGameData.Use(await folder.LoadAsync(warnings));
+
+        IOffer gems = GameData.Find<GemPack>("gems"), gift = GameData.Find<GemPack>("gift");
+
+        Assert.Equal((false, 1, OfferPeriod.Day), (gems.Price.IsFree, gems.Limit!.Count, gems.Limit.Per));
+        Assert.Equal(new Collectibles((GameData.Get<Shard>(21), 2)), gems.Price.Collectibles);
+        Assert.Equal(new Collectibles((GameData.Get<Currency>(20), 500)), gems.Gives);
+        Assert.Equal((true, 0, null), (gift.Price.IsFree, gift.Price.Collectibles.Count, gift.Limit));
+        Assert.Empty(warnings);
+    }
+
+    [Theory]
+    [InlineData("""{"id": 50, "price": {"type": "real_money", "usd": 499}, "gives": []}""")]
+    [InlineData("""{"id": 50, "price": {"type": "bundle", "collectibles": [{"collectible": 20, "quantity": 1}]}, "gives": []}""")]
+    [InlineData("""{"id": 50, "price": {"type": "collectibles"}, "gives": []}""")]
+    [InlineData("""{"id": 50, "gives": []}""")]
+    public async Task A_price_this_version_cant_read_throws(string pack)
+    {
+        using var folder = DeployFolder.Of("c1", (10, [pack]));
+        using var run = TestGameData.Use(await folder.LoadAsync());
+        var price = GameData.Get<GemPack>(50).Price;
+
+        var error = Assert.Throws<ToabaException>(() => price.Collectibles);
+
+        Assert.False(price.IsFree);
+        Assert.Equal((ErrorCodes.PriceUnsupported, 500), (error.Code, error.Status));
+        Assert.Contains("Update the package", error.Message);
+    }
+
+    [Fact]
+    public async Task A_missing_count_period_or_quantity_reads_as_0_and_warns()
+    {
+        using var folder = DeployFolder.Of("c1", (10, ["""{"id": 50, "k1e2y3g4": "gems", "price": {"type": "free"}, "gives": [{"collectible": 20}], "limit": {}}"""]));
+        var warnings = new List<string>();
+        using var run = TestGameData.Use(await folder.LoadAsync(warnings));
+        var gems = GameData.Find<GemPack>("gems");
+
+        Assert.Equal((0, default(OfferPeriod)), (gems.Limit.Count, gems.Limit.Per));
+        Assert.Equal((20L, 0L), (gems.Gives[0].Number, gems.Gives[0].Quantity));
+        Assert.Equal(3, warnings.Count);
+    }
+
+    [Theory]
+    [InlineData("ever", OfferPeriod.Ever)]
+    [InlineData("day", OfferPeriod.Day)]
+    [InlineData("week", OfferPeriod.Week)]
+    [InlineData("month", OfferPeriod.Month)]
+    [InlineData("campaign", OfferPeriod.Campaign)]
+    [InlineData("season", default(OfferPeriod))]
+    public async Task A_limit_counts_per_period(string per, OfferPeriod period)
+    {
+        using var folder = DeployFolder.Of("c1", (10, [$$$"""{"id": 50, "price": {"type": "free"}, "gives": [], "limit": {"count": 3, "per": "{{{per}}}"}}"""]));
+
+        Assert.Equal(period, Reads.In(await folder.LoadAsync(), () => GameData.Get<GemPack>(50).Limit.Per));
     }
 
     [Fact]

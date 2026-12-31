@@ -108,7 +108,7 @@ public class LiveOpsTests
         using (HostedGameData.Use(snapshot, folder.ManifestSha256, live))
         {
             LiveOps.RequireLive(GameData.Get<Hero>(1));
-            LiveOps.RequireLive(GameData.Get<Hero>(2));
+            LiveOps.RequireLive((IGameDataDocument)GameData.Get<Hero>(2));
             var error = Assert.Throws<ToabaException>(() => LiveOps.RequireLive(GameData.Get<Hero>(5)));
             Assert.Equal(("not_live", 409), (error.Code, error.Status));
         }

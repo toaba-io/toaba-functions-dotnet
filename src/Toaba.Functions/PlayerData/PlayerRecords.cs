@@ -31,7 +31,7 @@ internal sealed class PlayerRecords
     public T Add<T>(T record, string? key) where T : PlayerRecord
     {
         ArgumentNullException.ThrowIfNull(record);
-        var type = GameDataSchema.Record(record.GetType());
+        var type = GameDataSchema.Find(record.GetType());
         if (record.Key is { } current && held.TryGetValue((type.Template, current), out var same) && same.Value == record && !same.Removed)
             throw new ArgumentException($"The {type.Name} record is the player's already, with key {current}.", nameof(record));
         if (key is null)
@@ -48,7 +48,7 @@ internal sealed class PlayerRecords
 
     public IReadOnlyList<T> All<T>() where T : PlayerRecord
     {
-        var type = GameDataSchema.Record(typeof(T));
+        var type = GameDataSchema.Find(typeof(T));
         var all = new List<T>();
         for (var i = First(type.Template); i < stored.Length && stored[i].Template == type.Template; i++)
             if (Read(i, type) is { Removed: false } found)
@@ -60,14 +60,14 @@ internal sealed class PlayerRecords
         return all;
     }
 
-    public T? Find<T>(string key) where T : PlayerRecord => (T?)Lookup(GameDataSchema.Record(typeof(T)), key);
+    public T? Find<T>(string key) where T : PlayerRecord => (T?)Lookup(GameDataSchema.Find(typeof(T)), key);
 
     public bool Remove(PlayerRecord record)
     {
         ArgumentNullException.ThrowIfNull(record);
         if (record.Key is null)
             return false;
-        var template = GameDataSchema.Record(record.GetType()).Template;
+        var template = GameDataSchema.Find(record.GetType()).Template;
         if (!held.TryGetValue((template, record.Key), out var found) || found.Value != record || found.Removed)
             return false;
         found.Removed = true;
@@ -76,7 +76,7 @@ internal sealed class PlayerRecords
 
     public T Get<T>() where T : PlayerSingleton
     {
-        var type = GameDataSchema.Record(typeof(T));
+        var type = GameDataSchema.Find(typeof(T));
         if (Lookup(type, "") is { } found)
             return (T)found;
         var value = type.ReadRecord!(GameDataRow.Empty);

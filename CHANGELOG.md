@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0
+
+- Collectibles replace ownable items: `IOwnable` is now `ICollectible`.
+- `Collectibles`: some collectibles with quantities, as rewards and costs in game data hold them.
+- `PlayerState.Add(collectibles)` gives all of them, and `Remove(collectibles)` takes all or fails.
+- `IOffer`: an offer's `Price`, `Gives` and `Limit`.
+- `LiveOps.RequireLive` takes offers and collectibles of any type.
+- `PlayerState.Bought(offer)`: how many of an offer the player ever bought.
+- Breaking: regenerate your game data code and deploy your functions again.
+
 ## 0.6.0
 
 - Campaigns can make instances live: `GameData` has them while they're live for the player.

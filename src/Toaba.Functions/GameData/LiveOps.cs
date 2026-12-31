@@ -19,7 +19,7 @@ public static class LiveOps
     /// Fails the call with 409 <c>not_live</c> when <paramref name="instance"/> is only in campaigns and none makes it live now,
     /// also in its claim period. Use it where players earn or buy.
     /// </summary>
-    public static void RequireLive(GameDataDocument instance)
+    public static void RequireLive(IGameDataDocument instance)
     {
         ArgumentNullException.ThrowIfNull(instance);
         var table = GameData.Snapshot.Deploy.Registered(instance.GetType());

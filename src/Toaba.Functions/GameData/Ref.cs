@@ -1,6 +1,6 @@
 namespace Toaba
 {
-    /// <summary>A reference to a document of type or interface <typeparamref name="T"/>, resolved in the deploy it was read from, else in the call's.</summary>
+    /// <summary>A reference to an instance of type or interface <typeparamref name="T"/>, resolved in the deploy it was read from, else in the call's.</summary>
     public readonly struct Ref<T> where T : class, IGameDataDocument
     {
         readonly IGameDataDocuments[]? tables; // the table of T, or of each type that implements T

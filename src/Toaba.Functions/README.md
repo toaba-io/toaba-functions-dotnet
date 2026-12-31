@@ -55,13 +55,14 @@ and commit `TestData` with the generated code.
 
 ## Versions
 
-Toaba runs functions built with every published version of this package, so releases only add to
-it: a project that builds today keeps building and running. A build that uses a version newer than
-Toaba runs yet is refused by `toaba functions deploy`; stay on the earlier version until it is
-supported. Toaba runs your functions with its own copy of this package, so a fix in a newer release
-reaches your functions the next time you deploy after Toaba runs that release.
-`Toaba.Functions.Hosting` is for Toaba's servers and is outside this promise. Requires the .NET 11
-SDK; projects target `net11.0`.
+Until 1.0, a minor release such as 0.7.0 can change or remove what your project uses. Its
+[changelog](https://github.com/toaba-io/toaba-functions-dotnet/blob/main/CHANGELOG.md) entry then
+says what to do in a line that starts with Breaking. A patch release such as 0.7.1 keeps your
+project building and running. A build that uses a version newer than Toaba runs yet is refused by
+`toaba functions deploy`; stay on the earlier version until it is supported. Toaba runs your
+functions with its own copy of this package, so a fix in a newer release reaches your functions the
+next time you deploy after Toaba runs that release. `Toaba.Functions.Hosting` is for Toaba's
+servers and is outside this promise. Requires the .NET 11 SDK; projects target `net11.0`.
 
 ## Documentation
 

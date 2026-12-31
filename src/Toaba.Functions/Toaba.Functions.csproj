@@ -3,7 +3,7 @@
   <PropertyGroup>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <Authors>Toaba</Authors>
-    <Description>Write your game's server code in C#: mark a method [Function] and your players can call it from the game, with their items, counters and game data at hand.</Description>
+    <Description>Write your game's server code in C#: mark a method [Function] and your players can call it from the game, with their collectibles, counters and game data at hand.</Description>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
     <PackageProjectUrl>https://docs.toaba.io/docs/functions</PackageProjectUrl>
     <RepositoryUrl>https://github.com/toaba-io/toaba-functions-dotnet</RepositoryUrl>
@@ -14,7 +14,7 @@
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <EnablePackageValidation>true</EnablePackageValidation>
-    <PackageValidationBaselineVersion>0.5.0</PackageValidationBaselineVersion>
+    <PackageValidationBaselineVersion>0.6.0</PackageValidationBaselineVersion>
     <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);PackManifestTool</TargetsForTfmSpecificContentInPackage>
   </PropertyGroup>
 

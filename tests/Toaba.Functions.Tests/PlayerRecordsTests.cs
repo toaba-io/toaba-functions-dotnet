@@ -189,7 +189,7 @@ public class PlayerRecordsTests
         using var folder = Deploys.Deploy();
         using var run = TestGameData.Use(await folder.LoadAsync());
         var first = new PlayerState(Start);
-        var gear = new Gear { Unit = GameData.Get<Unit>(40), Rarity = Rarity.Rare, Stats = new Stats { Hp = 2 }, Levels = [3], Write_ = 4 };
+        var gear = new Gear { Unit = GameData.Get<Unit>(40), Rarity = Rarity.Rare, Stats = new Stats { Hp = 2 }, Levels = [3], Write_ = 4, Cost = new Collectibles((GameData.Get<Shard>(21), 6)) };
         first.Add(new Everything
         {
             Name = "Sír",
@@ -204,7 +204,7 @@ public class PlayerRecordsTests
             Speed = 2.5,
             Born = new DateTime(2025, 5, 6, 0, 0, 0, DateTimeKind.Utc),
             Unit = GameData.Get<Unit>(41),
-            Reward = GameData.Get<Currency>(20),
+            Reward = new Collectibles((GameData.Get<Currency>(20), 100), (GameData.Get<Shard>(21), 1)),
             Bonus = new Stats { Hp = 5 },
             Names = ["a", "b"],
             Counts = [1, 2],
@@ -214,12 +214,12 @@ public class PlayerRecordsTests
             Durations = [TimeSpan.FromMinutes(1)],
             Rarities = [Rarity.Common, 0],
             Units = [GameData.Get<Unit>(40)],
-            Rewards = [GameData.Get<Shard>(21)],
+            Rewards = [new Collectibles((GameData.Get<Shard>(21), int.MaxValue)), new Collectibles()],
             Gears = [gear],
         }, "all");
         var json = Changes(first).Single().Data!;
         Assert.Equal(
-            """{"n1a2m3e4":"Sír","c1o2u3n4":-7,"w1e2i3g4":0.1,"a1c2t3i4":true,"a1t2t3i4":"2026-01-02T03:04:05.1234567Z","w1a2i3t4":90,"r1a2r3i4":"r4r3r4r3","n1o2t3e4":"n","e1x2t3r4":8,"s1p2e3e4":2.5,"b1o2r3n4":"2025-05-06T00:00:00Z","f1a2c3t4":1.5,"s1i2n3c4":"2026-01-01T00:00:00Z","c1o2o3l4":30,"t1i2e3r4":"c0mm0n01","u1n2i3t4":41,"r1e2w3a4":20,"b1o2n3u4":{"b5n4m3q2":5},"s1t2a3t4":{"b5n4m3q2":0},"l1t2x3t4":["a","b"],"l1i2n3t4":[1,2],"l1d2e3c4":[10000000000000000.0,5.0],"l1b2o3o4":[true],"l1t2i3m4":["2026-01-01T00:00:00Z"],"l1d2u3r4":[60],"l1c2h3o4":["c0mm0n01",null],"l1r2e3f4":[40],"l1o2w3n4":[21],"l1g2e3a4":[{"g1u2n3i4":40,"g1r2a3r4":"r4r3r4r3","g1s2t3a4":{"b5n4m3q2":2},"g1l2v3l4":[3],"g1w2r3t4":4}]}""",
+            """{"n1a2m3e4":"Sír","c1o2u3n4":-7,"w1e2i3g4":0.1,"a1c2t3i4":true,"a1t2t3i4":"2026-01-02T03:04:05.1234567Z","w1a2i3t4":90,"r1a2r3i4":"r4r3r4r3","n1o2t3e4":"n","e1x2t3r4":8,"s1p2e3e4":2.5,"b1o2r3n4":"2025-05-06T00:00:00Z","f1a2c3t4":1.5,"s1i2n3c4":"2026-01-01T00:00:00Z","c1o2o3l4":30,"t1i2e3r4":"c0mm0n01","u1n2i3t4":41,"r1e2w3a4":[{"collectible":20,"quantity":100},{"collectible":21,"quantity":1}],"b1o2n3u4":{"b5n4m3q2":5},"s1t2a3t4":{"b5n4m3q2":0},"l1t2x3t4":["a","b"],"l1i2n3t4":[1,2],"l1d2e3c4":[10000000000000000.0,5.0],"l1b2o3o4":[true],"l1t2i3m4":["2026-01-01T00:00:00Z"],"l1d2u3r4":[60],"l1c2h3o4":["c0mm0n01",null],"l1r2e3f4":[40],"l1o2w3n4":[[{"collectible":21,"quantity":2147483647}],[]],"l1g2e3a4":[{"g1u2n3i4":40,"g1r2a3r4":"r4r3r4r3","g1s2t3a4":{"b5n4m3q2":2},"g1l2v3l4":[3],"g1w2r3t4":4,"g1c2o3s4":[{"collectible":21,"quantity":6}]}]}""",
             json);
 
         var stored = Hosted(Stored(33, "all", json));
@@ -231,7 +231,7 @@ public class PlayerRecordsTests
         Assert.Equal(("n", (int?)8, (double?)2.5, 1.5, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), TimeSpan.FromSeconds(30)),
             (read.Note, read.Extra, read.Speed, read.Factor, read.Since, read.Cooldown));
         Assert.Same(GameData.Get<Unit>(41), read.Unit.Value);
-        Assert.Same(GameData.Get<Currency>(20), read.Reward.Value);
+        Assert.Equal(new Collectibles((GameData.Get<Currency>(20), 100), (GameData.Get<Shard>(21), 1)), read.Reward);
         Assert.Equal((new Stats { Hp = 5 }, new Stats()), (read.Bonus, read.Stats));
         Assert.Equal(["a", "b"], read.Names);
         Assert.Equal([1, 2], read.Counts);
@@ -241,10 +241,12 @@ public class PlayerRecordsTests
         Assert.Equal([TimeSpan.FromMinutes(1)], read.Durations);
         Assert.Equal([Rarity.Common, 0], read.Rarities);
         Assert.Same(GameData.Get<Unit>(40), read.Units.Single().Value);
-        Assert.Same(GameData.Get<Shard>(21), read.Rewards.Single().Value);
+        Assert.Equal(new Collectibles((GameData.Get<Shard>(21), int.MaxValue)), read.Rewards[0]);
+        Assert.Equal((2, 0), (read.Rewards.Count, read.Rewards[1].Count));
         var readGear = read.Gears.Single();
         Assert.Equal((40L, Rarity.Rare, new Stats { Hp = 2 }, 4), (readGear.Unit.Number, readGear.Rarity, readGear.Stats, readGear.Write_));
         Assert.Equal([3], readGear.Levels);
+        Assert.Equal(new Collectibles((GameData.Get<Shard>(21), 6)), readGear.Cost);
         Assert.Empty(Changes(stored));
     }
 
@@ -263,13 +265,13 @@ public class PlayerRecordsTests
     {
         using var folder = Deploys.Deploy();
         using var run = TestGameData.Use(await folder.LoadAsync());
-        var reward = GameData.Get<Settings>().Reward.Value;
+        ICollectible shard = GameData.Get<Shard>(21);
 
-        var everything = new PlayerState().Add(new Everything { Reward = Ref<IOwnable>.Of(reward) });
+        var reference = Ref<ICollectible>.Of(shard);
 
-        Assert.Equal(21, everything.Reward.Number);
-        Assert.Same(reward, everything.Reward.Value);
-        Assert.Equal(0, Ref<IOwnable>.Of(null).Number);
+        Assert.Equal(21, reference.Number);
+        Assert.Same(shard, reference.Value);
+        Assert.Equal(0, Ref<ICollectible>.Of(null).Number);
     }
 
     [Theory]
@@ -337,6 +339,7 @@ public class PlayerRecordsTests
             (record => record.Name = "x\uDE00", "n1a2m3e4", "half of a surrogate pair"),
             (record => record.Name = "x\uD800", "n1a2m3e4", "half of a surrogate pair"),
             (record => record.Weight = double.NaN, "w1e2i3g4", "NaN or an infinity"),
+            (record => record.Reward = new Collectibles((new Collectible(20), int.MaxValue + 1L)), "r1e2w3a4", "a quantity over 2147483647"),
             (record => record.Weights = [1, double.PositiveInfinity], "l1d2e3c4", "NaN or an infinity"),
         };
         foreach (var (set, parameter, held) in cases)
@@ -399,12 +402,11 @@ public class PlayerRecordsTests
         state.Add(new OwnedUnit(), "a");
 
         Assert.Equal([(new PlayerCounter(14, 0), 4L)], HostedState.CounterChanges(state));
-        Assert.Equal(5, state.Quantity(new Item(41)));
+        Assert.Equal(5, state.Quantity(new Collectible(41)));
         Assert.Equal([(31L, "a", """{"l3v3l0id":1,"b0o5t0id":[]}""")], Changes(state));
         Assert.Empty(HostedState.RecordChanges(HostedState.Create(Start, [], [])));
     }
 
-    sealed record Item(long Number) : IOwnable;
 
     static StoredRecord Stored(long template, string key, string json) => (template, key, Encoding.UTF8.GetBytes(json), Earlier, Earlier);
 

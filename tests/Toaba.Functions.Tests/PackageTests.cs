@@ -43,13 +43,13 @@ public sealed class PackedSample : IAsyncLifetime
 
         public static class Gifts
         {
-            sealed record Item(long Number) : IOwnable;
+            sealed record Collectible(long Number) : ICollectible;
 
             [Function("give")]
-            public static long Give(long item, long quantity, PlayerState state)
+            public static long Give(long collectible, long quantity, PlayerState state)
             {
-                state.Add(new Item(item), quantity);
-                return state.Quantity(new Item(item));
+                state.Add(new Collectible(collectible), quantity);
+                return state.Quantity(new Collectible(collectible));
             }
 
             [Function("tags")]
@@ -75,7 +75,7 @@ public class PackageTests(PackedSample sample) : IClassFixture<PackedSample>
     [Fact]
     public void Publishing_writes_the_functions_manifest()
     {
-        Assert.Equal("{\"format\":1,\"level\":4,\"functions\":[\"give\",\"hello\",\"levels/{level}/score\",\"tags\",\"webhook\"]}\n",
+        Assert.Equal("{\"format\":1,\"level\":5,\"functions\":[\"give\",\"hello\",\"levels/{level}/score\",\"tags\",\"webhook\"]}\n",
             File.ReadAllText(Path.Combine(sample.Published, "functions.json")));
     }
 
@@ -94,7 +94,7 @@ public class PackageTests(PackedSample sample) : IClassFixture<PackedSample>
         Assert.Equal([true, false], score["parameters"]!.AsArray().Select(parameter => (bool)parameter!["route"]!));
         Assert.Equal("""{"kind":"type","name":"Hello.ScoreResult"}""", score["returns"]!.ToJsonString());
         Assert.False((bool)score["state"]!);
-        Assert.Equal(["item", "quantity"], give["parameters"]!.AsArray().Select(parameter => (string)parameter!["name"]!));
+        Assert.Equal(["collectible", "quantity"], give["parameters"]!.AsArray().Select(parameter => (string)parameter!["name"]!));
         Assert.True((bool)give["state"]!);
         Assert.Equal("""[{"name":"tags","field":"tags","route":false,"optional":false,"type":{"kind":"list","item":{"kind":"string"}}}]""",
             functions["tags"]["parameters"]!.ToJsonString());

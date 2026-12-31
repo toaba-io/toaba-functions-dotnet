@@ -2,8 +2,36 @@
 <!-- https://learn.microsoft.com/dotnet/fundamentals/package-validation/diagnostic-ids -->
 <Suppressions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
   <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:Toaba.IOwnable</Target>
+    <Left>lib/net11.0/Toaba.Functions.dll</Left>
+    <Right>lib/net11.0/Toaba.Functions.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
     <DiagnosticId>CP0002</DiagnosticId>
-    <Target>M:Toaba.Functions.Hosting.HostedGameData.ApplyAsync(Toaba.GameDataSnapshot,System.String,System.Collections.Generic.IEnumerable{System.ValueTuple{System.Int64,System.String,System.Text.Json.JsonElement}},System.Threading.CancellationToken)</Target>
+    <Target>M:Toaba.Functions.PlayerState.Add(Toaba.IOwnable,System.Int64)</Target>
+    <Left>lib/net11.0/Toaba.Functions.dll</Left>
+    <Right>lib/net11.0/Toaba.Functions.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:Toaba.Functions.PlayerState.Quantity(Toaba.IOwnable)</Target>
+    <Left>lib/net11.0/Toaba.Functions.dll</Left>
+    <Right>lib/net11.0/Toaba.Functions.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:Toaba.Functions.PlayerState.Remove(Toaba.IOwnable,System.Int64)</Target>
+    <Left>lib/net11.0/Toaba.Functions.dll</Left>
+    <Right>lib/net11.0/Toaba.Functions.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:Toaba.LiveOps.RequireLive(Toaba.GameDataDocument)</Target>
     <Left>lib/net11.0/Toaba.Functions.dll</Left>
     <Right>lib/net11.0/Toaba.Functions.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>

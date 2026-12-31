@@ -34,15 +34,18 @@ namespace Toaba
         /// <summary>The last registration, or null.</summary>
         internal static GameDataRegistration? Registered => registered;
 
-        /// <summary>The registered player data type, running its assembly's module initializer first when needed.</summary>
-        internal static GameDataType Record(Type type)
+        /// <summary>What was registered for a type, running its assembly's module initializer first when needed; throws InvalidOperationException for none.</summary>
+        internal static GameDataType Find(Type type)
         {
             RuntimeHelpers.RunModuleConstructor(type.Module.ModuleHandle);
-            return registered?.Records.TryGetValue(type, out var found) == true
-                ? found!
+            return registered is { } schema && schema.ByType.TryGetValue(type, out var found)
+                ? found
                 : throw new InvalidOperationException(
-                    registered?.Refusal ?? $"{type.Name} isn't registered player data. Generate the game data code again.");
+                    registered?.Refusal ?? $"{type.Name} isn't registered. Generate the game data code again.");
         }
+
+        /// <summary>The counter of how many of the offer a player ever bought.</summary>
+        internal static PlayerCounter Bought(IOffer offer) => new PlayerCounter(Find(offer.GetType()).OfferCounters!.Value.Bought, offer.Number);
 
         static string? Repeated(GameDataType[] types)
         {
@@ -76,13 +79,28 @@ namespace Toaba
         internal Func<GameDataRow, PlayerData>? ReadRecord { get; }
         internal Action<PlayerData, RecordWriter>? WriteRecord { get; }
 
-        /// <summary>A document template, read with <paramref name="read"/>, found by the text parameter <paramref name="key"/> when it has one.</summary>
+        /// <summary>The numbers of the two counters every offer has: how many a player ever bought, and how many towards its limit.</summary>
+        internal (long Bought, long LimitCount)? OfferCounters { get; private set; }
+
+        /// <summary>A document or collectible template, read with <paramref name="read"/>, found by the text parameter <paramref name="key"/> when it has one.</summary>
         public static GameDataType Document<T>(long template, string name, Func<GameDataRow, T> read, string? key = null)
             where T : GameDataDocument
         {
             if (read == null)
                 throw new ArgumentNullException(nameof(read));
             return new Registered(template, name, typeof(T), type => new GameDataDocumentTable<T>(type, read, key), null, null);
+        }
+
+        /// <summary>
+        /// An offer template, as <see cref="Document{T}"/>, with the numbers of the counters every offer has:
+        /// how many a player ever bought, and how many towards its limit.
+        /// </summary>
+        public static GameDataType Offer<T>(long template, string name, Func<GameDataRow, T> read, long bought, long limitCount, string? key = null)
+            where T : GameDataDocument, IOffer
+        {
+            var type = Document(template, name, read, key);
+            type.OfferCounters = (bought, limitCount);
+            return type;
         }
 
         /// <summary>A singleton template, read with <paramref name="read"/>.</summary>
@@ -130,13 +148,13 @@ namespace Toaba
             DefinitionsSha256 = definitionsSha256;
             Types = types;
             Refusal = refusal;
-            Records = types.Where(type => type.ReadRecord != null).ToDictionary(type => type.Type);
+            ByType = types.ToDictionary(type => type.Type);
         }
 
         public string? Bookmark { get; }
         public string? DefinitionsSha256 { get; }
         public IReadOnlyList<GameDataType> Types { get; }
-        public Dictionary<Type, GameDataType> Records { get; }
+        public IReadOnlyDictionary<Type, GameDataType> ByType { get; }
         public string? Refusal { get; }
     }
 }

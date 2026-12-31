@@ -1,13 +1,12 @@
+using GameDefinitions;
 using Toaba.Functions.Hosting;
 
 namespace Toaba.Functions.Tests;
 
 public class PlayerStateTests
 {
-    sealed record Item(long Number) : IOwnable;
-
-    static readonly Item Gold = new(41);
-    static readonly Item Gems = new(42);
+    static readonly Collectible Gold = new(41);
+    static readonly Collectible Gems = new(42);
     static readonly PlayerCounter Pity = new(14, 7);
     static readonly DateTimeOffset Start = new(2026, 12, 13, 10, 0, 0, TimeSpan.Zero);
     static readonly DateTimeOffset Earlier = new(2026, 12, 12, 9, 0, 0, TimeSpan.Zero);
@@ -33,8 +32,80 @@ public class PlayerStateTests
         var error = Assert.Throws<FunctionException>(() => state.Remove(Gold, 3));
 
         Assert.Equal(("insufficient_quantity", 409), (error.Code, error.Status));
-        Assert.Equal("Needed 3 of item 41; the player has 2.", error.Message);
+        Assert.Equal("Needed 3 of collectible 41; the player has 2.", error.Message);
         Assert.Equal(2, state.Quantity(Gold));
+    }
+
+    [Fact]
+    public void Gives_and_takes_collectibles_all_at_once()
+    {
+        var state = HostedState.Create(Start, [(41, 10)], []);
+
+        state.Add(new Collectibles((Gold, 5), (Gems, 7)));
+        state.Remove(new Collectibles((Gold, 14), (Gems, 7)));
+        state.Add(new Collectibles());
+
+        Assert.Equal((1, 0), (state.Quantity(Gold), state.Quantity(Gems)));
+        Assert.Equal([(41L, -9L)], HostedState.ItemChanges(state));
+    }
+
+    [Fact]
+    public void Takes_none_of_the_collectibles_when_the_player_has_less_of_one()
+    {
+        var state = HostedState.Create(Start, [(41, 10), (42, 1)], []);
+
+        var error = Assert.Throws<FunctionException>(() => state.Remove(new Collectibles((Gold, 10), (Gems, 2))));
+
+        Assert.Equal(("insufficient_quantity", 409), (error.Code, error.Status));
+        Assert.Equal("Needed 2 of collectible 42; the player has 1.", error.Message);
+        Assert.Equal((10, 1), (state.Quantity(Gold), state.Quantity(Gems)));
+        Assert.Empty(HostedState.ItemChanges(state));
+    }
+
+    [Fact]
+    public async Task Gives_and_takes_collectibles_the_deploy_lacks()
+    {
+        using var folder = DeployFolder.Of("c1", (4, Deploys.Settings));
+        using var run = TestGameData.Use(await folder.LoadAsync());
+        var reward = GameData.Get<Settings>().Reward;
+        var state = HostedState.Create(Start, [(20, 1)], []);
+
+        state.Add(reward);
+        state.Add(reward);
+        state.Remove(reward);
+
+        Assert.Equal([(21L, 3L), (20L, 100L)], HostedState.ItemChanges(state));
+        Assert.Equal([21L, 20L], reward.Select(held => held.Number));
+        Assert.Equal(ErrorCodes.NotFound, Assert.Throws<ToabaException>(() => reward[0].Collectible).Code);
+    }
+
+    [Fact]
+    public async Task Bought_reads_the_offers_own_counter()
+    {
+        using var folder = Deploys.Deploy();
+        using var run = TestGameData.Use(await folder.LoadAsync());
+        IOffer gems = GameData.Find<GemPack>("gems");
+        var state = HostedState.Create(Start, [], [(new PlayerCounter(19, 50), 4, Earlier), (new PlayerCounter(20, 50), 1, Earlier)]);
+
+        Assert.Equal(4, state.Bought(gems));
+        Assert.Equal(0, state.Bought(GameData.Find<GemPack>("gift")));
+        Assert.Empty(HostedState.CounterChanges(state));
+    }
+
+    [Fact]
+    public void Bought_needs_an_offer_generated_code_registered()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => new PlayerState().Bought(new Unregistered()));
+
+        Assert.Equal("Unregistered isn't registered. Generate the game data code again.", error.Message);
+    }
+
+    sealed class Unregistered : IOffer
+    {
+        public long Number => 1;
+        public OfferPrice Price => throw new NotSupportedException();
+        public Collectibles Gives => default;
+        public OfferLimit? Limit => null;
     }
 
     [Fact]
@@ -42,8 +113,8 @@ public class PlayerStateTests
     {
         var state = new PlayerState();
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => state.Add(Gold, 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => state.Remove(Gold, -1));
+        Assert.Throws<ArgumentOutOfRangeException>("quantity", () => state.Add(Gold, 0));
+        Assert.Throws<ArgumentOutOfRangeException>("quantity", () => state.Remove(Gold, -1));
         Assert.Throws<ArgumentOutOfRangeException>(() => state.Counter(Pity).Set(-1));
         Assert.Throws<ArgumentOutOfRangeException>(() => state.Counter(Pity).Increment(-1));
     }
