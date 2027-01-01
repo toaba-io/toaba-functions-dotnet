@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.0
+
+- An offer has one counter, `bought`.
+- Breaking: regenerate your game data code and deploy your functions again.
+
 ## 0.7.0
 
 - Collectibles replace ownable items: `IOwnable` is now `ICollectible`.
