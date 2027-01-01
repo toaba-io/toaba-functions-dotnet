@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.0
+
+- `OfferPrice.Usd`: the price of an offer sold for real money.
+
 ## 0.8.0
 
 - An offer has one counter, `bought`.

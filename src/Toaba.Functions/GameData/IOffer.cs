@@ -12,32 +12,40 @@ namespace Toaba
         OfferLimit? Limit { get; }
     }
 
-    /// <summary>What a player gives up for an offer: nothing, or some collectibles.</summary>
+    /// <summary>What a player gives up for an offer: nothing, some collectibles or real money.</summary>
     public sealed class OfferPrice
     {
         readonly Collectibles collectibles;
 
-        OfferPrice(bool isFree, Collectibles collectibles)
+        OfferPrice(bool isFree, Collectibles collectibles, decimal? usd)
         {
             IsFree = isFree;
+            Usd = usd;
             this.collectibles = collectibles;
         }
 
         public bool IsFree { get; }
 
+        /// <summary>The price in US dollars, or null when the offer isn't sold for real money or this version can't read the price.</summary>
+        public decimal? Usd { get; }
+
         /// <summary>The collectibles the offer costs, empty when it's free.</summary>
-        /// <exception cref="ToabaException"><c>price_unsupported</c> when this version can't read the price.</exception>
+        /// <exception cref="ToabaException"><c>price_unsupported</c> when it's sold for real money, or this version can't read the price.</exception>
         public Collectibles Collectibles => IsFree || collectibles.Count > 0
             ? collectibles
-            : throw new ToabaException(ErrorCodes.PriceUnsupported,
-                "The offer's price isn't supported by the version of Toaba.Functions these functions were deployed with. Update the package and deploy them again.", 500);
+            : throw new ToabaException(ErrorCodes.PriceUnsupported, Usd != null
+                ? "The offer is sold for real money, so a function can't take its price."
+                : "The offer's price isn't supported by the version of Toaba.Functions these functions were deployed with. Update the package and deploy them again.", 500);
 
         /// <summary>The price the value holds.</summary>
         public static OfferPrice Of(GameDataValue value)
         {
             var price = value.Component() ?? GameDataRow.Empty;
             var type = price.Value("type").Text();
-            return new OfferPrice(type == "free", type == "collectibles" ? Collectibles.Of(price.Required("collectibles")) : default);
+            return new OfferPrice(
+                type == "free",
+                type == "collectibles" ? Collectibles.Of(price.Required("collectibles")) : default,
+                type == "money" ? price.Required("usd_cents").Integer() / 100m : null);
         }
     }
 

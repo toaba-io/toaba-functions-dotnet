@@ -87,8 +87,23 @@ public class GameDataSnapshotTests
         Assert.Empty(warnings);
     }
 
+    [Fact]
+    public async Task An_offer_for_real_money_has_dollars_and_refuses_to_cost_collectibles()
+    {
+        using var folder = DeployFolder.Of("c1", (10, ["""{"id": 50, "price": {"type": "money", "usd_cents": 499}, "gives": []}"""]));
+        using var run = TestGameData.Use(await folder.LoadAsync());
+
+        var price = GameData.Get<GemPack>(50).Price;
+
+        var error = Assert.Throws<ToabaException>(() => price.Collectibles);
+
+        Assert.Equal((false, 4.99m), (price.IsFree, price.Usd));
+        Assert.Equal(ErrorCodes.PriceUnsupported, error.Code);
+        Assert.Contains("real money", error.Message);
+    }
+
     [Theory]
-    [InlineData("""{"id": 50, "price": {"type": "real_money", "usd": 499}, "gives": []}""")]
+    [InlineData("""{"id": 50, "price": {"type": "money"}, "gives": []}""")]
     [InlineData("""{"id": 50, "price": {"type": "bundle", "collectibles": [{"collectible": 20, "quantity": 1}]}, "gives": []}""")]
     [InlineData("""{"id": 50, "price": {"type": "collectibles"}, "gives": []}""")]
     [InlineData("""{"id": 50, "gives": []}""")]
